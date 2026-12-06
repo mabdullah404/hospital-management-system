@@ -2,11 +2,13 @@
 
 **Document ID:** `08-ui-ux-design.md`  
 **Project Name:** MediCare HMS (AI-Powered Hospital Management System)  
-**Version:** 1.0  
-**Status:** Draft — Pending Stakeholder Approval  
+**Version:** 1.2  
+**Status:** Reconciled — Updated per Stakeholder Final Implementation Decisions  
 **Date:** 2026-12-06  
 **Prepared By:** Senior UI/UX Designer  
 **References:** [01-project-brief.md](./01-project-brief.md), [02-software-requirements.md](./02-software-requirements.md), [03-roles-permissions.md](./03-roles-permissions.md), [04-user-journeys-use-cases.md](./04-user-journeys-use-cases.md), [07-api-documentation.md](./07-api-documentation.md)
+
+> **Revision Note (v1.2):** Confirmed **Recharts** for Reports and AI Hospital Analytics charts, standardized `InvoiceLedgerCard` & financial inputs on **integer minor-unit (`amountMinor` + `currencyCode`) conversion & formatting** via `HospitalSettings.minorUnitDigits`, and added Super Admin per-nurse `canPublishLabResults` UI toggle in `Staff & Roles`. Builds on v1.1.
 
 ---
 
@@ -230,12 +232,12 @@ The sidebar dynamically renders **only** the navigation items permitted by the a
 
 | Role | Sidebar Menu Items (Top to Bottom) |
 | :--- | :--- |
-| **`super_admin`** | Overview, Staff & Roles, Departments, Wards & Beds, Service Catalog, Pharmacy Catalog, Reports, Audit Logs, My Profile |
-| **`doctor`** | Dashboard, My Appointments, Patient EMR, Encounters, Prescriptions, Lab Orders, Inpatients, My Schedule, My Profile |
-| **`receptionist`** | Front Desk, Patients, Appointments, Bed Admissions, Front-Desk Billing, Intake Assistant, My Profile |
-| **`nurse`** | Triage & Ward Home, Triage Queue, Lab Samples, Inpatient Wards, Dispense Queue, My Profile |
-| **`accountant`** | Finance Home, Invoices, Payments Ledger, Discharge Clearance, Service Pricing, Financial Reports, Billing Audit, My Profile |
-| **`patient`** | My Health Home, Book Appointment, My Appointments, Prescriptions, Lab Reports, Vitals & Visits, My Billing, Symptom Pre-Check, My Profile |
+| **`super_admin`** | Overview, Staff & Roles (`+ Nurse Lab Publish Toggle`), Departments, Doctors, Wards & Beds, Service Catalog, Pharmacy Catalog, Reports & AI Analytics (`Recharts`), Hospital Settings, Audit Logs, My Profile |
+| **`doctor`** | Dashboard, My Appointments, Patient EMR, Encounters, Prescriptions, Lab Orders & Results, Pharmacy Dispense, Inpatients, My Schedule, My Profile |
+| **`receptionist`** | Front Desk, Patients (+ Portal Toggle), Appointments, AI Appointment Assistant, Bed Admissions, Front-Desk Billing, My Profile |
+| **`nurse`** | Triage & Ward Home, Triage Queue, Lab Samples & Results, Inpatient Wards, Pharmacy Dispense & Stock, My Profile |
+| **`accountant`** | Finance Home, Invoices, Payments Ledger, Discharge Clearance, Service & Rx Pricing, Reports & AI Analytics, Billing Settings, Billing Audit, My Profile |
+| **`patient`** | My Health Home, Book Appointment (+ AI Assistant), My Appointments, Prescriptions (+ AI Explain), Lab Reports & PDFs, Vitals & Visits, My Billing, My Profile |
 
 - **Behavior:** Collapsible to `72px` icon-only rail on desktop/tablet (`lg` toggle) and slides out as a `280px` shadcn/ui `Sheet` drawer on mobile (`< 1024px`).
 - **Active Item State:** Soft clinical blue background (`#EFF6FF`), crisp `#2563EB` text and left `3px` indicator bar, semibold label.
@@ -322,8 +324,9 @@ All shared components map cleanly to `shadcn/ui` primitives and live in `/client
 | **`VitalsCardGrid`** | Vitals display & input | Color-codes abnormal measurements; validates physiological ranges inline. |
 | **`AppointmentSlotPicker`** | Interactive time-slot selector | Calls `/doctors/:id/availability`, grays out booked slots, shows instant conflict errors. |
 | **`AiAssistPanel`** | Gemini AI interaction card | Blue-tinted card (`#EFF6FF`), loading shimmer, graceful `503` retry banner, **mandatory non-diagnostic disclaimer badge**. |
-| **`InvoiceLedgerCard`** | Financial breakdown | Shows catalog line items, subtotal, discount, tax, `amountPaid`, `balanceDue`, and transaction history. |
-| **`ConfirmActionDialog`** | Destructive/irreversible guard | Used for finalizing encounters, voiding invoices, refunds, or deactivating staff (with mandatory reason textarea where required). |
+| **`InvoiceLedgerCard`** | Financial breakdown | Formats integer minor units (`amountMinor`, `subtotalMinor`, `discountAmountMinor`, `taxTotalMinor`, `totalAmountMinor`, `amountPaidMinor`, `balanceDueMinor`) using `HospitalSettings.currencyCode` / `minorUnitDigits`; parses UI inputs safely to integer minor units. |
+| **`AnalyticsChartCard`** | Visual analytics widget | Wraps **Recharts** (`ResponsiveContainer`, `BarChart`, `LineChart`, `PieChart`) using clinical blue/emerald/slate tokens for Reports & AI Hospital Analytics (`super_admin`, `accountant`). |
+| **`ConfirmActionDialog`** | Destructive/irreversible guard | Used for finalizing encounters, voiding invoices, refunds, toggling `canPublishLabResults`, or deactivating staff (with mandatory reason textarea where required). |
 
 ---
 
@@ -361,16 +364,14 @@ The following high-fidelity visual concept previews illustrate the clean blue (`
 
 ## Assumptions
 
-1. **Light Theme Default (v1):** MediCare HMS v1 targets a bright, high-contrast **Light Mode** healthcare palette (clean white surfaces + clinical blue accents) for optimal clinical readability; Dark Mode can be added post-v1 via Tailwind CSS variables without structural changes.
-2. **Patient Booking Entry Point:** Clicking "Book Appointment" on the public website routes unauthenticated visitors through `/login` (or `/register` if enabled per `UCR-004`) before completing booking inside `/app/patient/book` so all bookings remain authenticated and linked to an MRN.
-3. **Pharmacy UI Alignment:** Provisional Pharmacy Catalog (`Super Admin`) and Dispense Queue (`Nurse`/`Doctor`) views are included in the navigation tables aligned with `07-api-documentation.md` Section 10.
-4. **Allergy Visibility on Patient Banner:** Allergies are displayed prominently on `Doctor` and `Nurse` banners and strictly omitted from `Receptionist`, `Accountant`, and `Super Admin` views.
+1. **Light Theme Default (v1):** Bright, high-contrast **Light Mode** healthcare palette (clean white surfaces + clinical blue accents).
+2. **Patient Booking & Onboarding:** Public "Book Appointment" CTAs route unauthenticated visitors through `/login` or `/register`; Receptionists can toggle `createPortalAccount` during patient registration.
+3. **5 AI Panels & Doctor Review Badges:** `AiAssistPanel` renders a prominent `"Requires Doctor Review"` badge on *Medical Report Summarizer* and *Doctor Notes Summarizer*, and `"Aggregated Non-Identifiable Data Only"` on *AI Hospital Analytics* (`Super Admin` / `Accountant`).
+4. **Allergy Visibility on Patient Banner:** Allergies appear only on `Doctor` and `Nurse` views and remain omitted from `Receptionist`, `Accountant`, and `Super Admin` views.
+5. **Recharts Visualization & Minor-Unit Display Standard:** All Reports and AI Hospital Analytics charts use **Recharts**; all monetary amounts display formatted `amountMinor` using `HospitalSettings.currencyCode` and `minorUnitDigits` while submitting exact integers to the API.
 
 ---
 
-## Unresolved Questions (For Stakeholder Review)
+## Remaining Unresolved Questions
 
-1. **Dark Mode Requirement:** Is Light Mode only sufficient for v1, or do you require a Light/Dark theme toggle in the top header?
-2. **Public Doctor Directory Visibility:** Should the public `/doctors` page (pre-login) display doctor consultation fees and live time slots, or only doctor names, departments, specializations, and bios (requiring login to view live booking slots)?
-3. **Brand Name & Logo Style:** Confirm whether "MediCare HMS" with a clean blue medical cross/pulse icon mark is approved for the header and login screens.
-4. **Dashboard Charts Library:** For Admin/Accountant financial & appointment trend charts, do you prefer `Recharts` (standard shadcn/ui Charts integration) or KPI summary tables only in v1?
+None — all UI/UX specifications are finalized and ready for implementation upon user approval.

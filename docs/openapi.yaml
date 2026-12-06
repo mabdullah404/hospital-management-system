@@ -1,12 +1,15 @@
 openapi: 3.0.3
 info:
   title: MediCare HMS REST API
-  version: 1.0.0-draft
+  version: 1.2.0-reconciled
   description: >
-    Draft OpenAPI 3.0.3 specification for MediCare HMS (AI-Powered Hospital Management System).
+    Reconciled OpenAPI 3.0.3 specification for MediCare HMS (AI-Powered Hospital Management System).
     Uses JWT authentication stored exclusively in an HttpOnly cookie (`medicare_token`),
-    6-role RBAC (`super_admin`, `doctor`, `receptionist`, `nurse`, `accountant`, `patient`),
-    and server-side Google Gemini API integration.
+    strict 6-role RBAC (`super_admin`, `doctor`, `receptionist`, `nurse`, `accountant`, `patient`),
+    super_admin-managed Nurse lab permission (`User.permissions.canPublishLabResults`, default false),
+    integer minor-unit monetary representation (`amountMinor` + `currencyCode`),
+    v1 Lab PDF/image attachments, Pharmacy Medication inventory, configurable HospitalSettings,
+    and 5 server-side Google Gemini API features (with Recharts visualization support for analytics).
 servers:
   - url: http://localhost:5000/api/v1
     description: Local Development API Server
@@ -38,6 +41,13 @@ components:
     RoleEnum:
       type: string
       enum: [super_admin, doctor, receptionist, nurse, accountant, patient]
+
+    MoneyMinor:
+      type: object
+      required: [amountMinor, currencyCode]
+      properties:
+        amountMinor: { type: integer, minimum: 0, example: 8000 }
+        currencyCode: { type: string, minLength: 3, maxLength: 3, example: USD }
 
     PaginationMeta:
       type: object
@@ -303,6 +313,28 @@ paths:
         '200': { description: Status updated, content: { application/json: { schema: { $ref: '#/components/schemas/StandardSuccess' } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
+
+  /users/{id}/permissions:
+    patch:
+      tags: [Users]
+      summary: Grant or revoke Nurse lab publishing permission (super_admin only; audit logged)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [canPublishLabResults]
+              properties:
+                canPublishLabResults: { type: boolean }
+      responses:
+        '200': { description: Permission updated, content: { application/json: { schema: { $ref: '#/components/schemas/StandardSuccess' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   # 3. Patients
   /patients:
@@ -848,7 +880,7 @@ paths:
   /labs/{id}/results:
     patch:
       tags: [Laboratory]
-      summary: Enter and publish lab results (provisional actor per UCR-009)
+      summary: Enter and publish lab results (doctor, or nurse with User.permissions.canPublishLabResults=true; audit logged)
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
       requestBody:
@@ -859,28 +891,84 @@ paths:
       responses:
         '200': { description: Results saved/published }
 
-  # 10. Pharmacy (Provisional)
+  /labs/{id}/attachments:
+    post:
+      tags: [Laboratory]
+      summary: Upload PDF or image diagnostic attachment (doctor, or nurse with User.permissions.canPublishLabResults=true)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '201': { description: File uploaded and attached }
+
+  /files/{fileId}:
+    get:
+      tags: [Laboratory]
+      summary: RBAC and ownership-gated download of private Lab PDF/image attachment
+      parameters:
+        - { name: fileId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Binary file stream }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  # 10. Pharmacy (Confirmed 6-Role Mapping)
   /pharmacy/medications:
     get:
       tags: [Pharmacy]
-      summary: List medication catalog & stock (provisional)
+      summary: List medication catalog & stock (super_admin, doctor, nurse, accountant)
       responses:
-        '200': { description: Medications list }
+        '200': { description: Medications list with minor-unit pricing }
     post:
       tags: [Pharmacy]
-      summary: Add medication catalog item (super_admin, provisional)
+      summary: Add medication catalog item using integer minor-unit MoneyMinor price (super_admin)
       requestBody:
         required: true
         content:
           application/json:
-            schema: { type: object }
+            schema:
+              type: object
+              required: [sku, name, form, strength, stockQuantity, reorderLevel, unitPrice]
+              properties:
+                sku: { type: string }
+                name: { type: string }
+                genericName: { type: string }
+                form: { type: string, enum: [Tablet, Capsule, Syrup, Injection, Ointment, Drops, Other] }
+                strength: { type: string }
+                stockQuantity: { type: integer, minimum: 0 }
+                reorderLevel: { type: integer, minimum: 0 }
+                unitPrice: { $ref: '#/components/schemas/MoneyMinor' }
       responses:
         '201': { description: Medication added }
+
+  /pharmacy/medications/{id}:
+    patch:
+      tags: [Pharmacy]
+      summary: Update medication catalog (super_admin all; accountant unitPrice MoneyMinor only)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                unitPrice: { $ref: '#/components/schemas/MoneyMinor' }
+      responses:
+        '200': { description: Medication updated }
 
   /pharmacy/medications/{id}/stock:
     patch:
       tags: [Pharmacy]
-      summary: Adjust medication stock (super_admin, nurse, provisional)
+      summary: Adjust medication stock (super_admin, nurse)
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
       requestBody:
@@ -899,14 +987,14 @@ paths:
   /pharmacy/dispense-queue:
     get:
       tags: [Pharmacy]
-      summary: List finalized prescriptions awaiting dispensing (nurse, doctor, provisional)
+      summary: List finalized prescriptions awaiting dispensing (nurse, doctor)
       responses:
         '200': { description: Dispense queue }
 
   /pharmacy/prescriptions/{id}/dispense:
     patch:
       tags: [Pharmacy]
-      summary: Mark prescription dispensed and decrement stock (nurse, doctor, provisional)
+      summary: Mark prescription dispensed and decrement stock atomically (nurse, doctor)
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
       requestBody:
@@ -921,55 +1009,82 @@ paths:
   /services:
     get:
       tags: [Billing & Payments]
-      summary: List service/fee catalog
+      summary: List service/fee catalog (integer minor-unit prices)
       responses:
         '200': { description: Service catalog }
     post:
       tags: [Billing & Payments]
-      summary: Create service catalog item (super_admin, accountant)
+      summary: Create service catalog item using MoneyMinor (super_admin, accountant)
       requestBody:
         required: true
         content:
           application/json:
-            schema: { type: object }
+            schema:
+              type: object
+              required: [code, name, category, unitPrice]
+              properties:
+                code: { type: string }
+                name: { type: string }
+                category: { type: string }
+                unitPrice: { $ref: '#/components/schemas/MoneyMinor' }
+                taxRatePercent: { type: number, minimum: 0, maximum: 100 }
       responses:
         '201': { description: Service item created }
 
   /invoices:
     get:
       tags: [Billing & Payments]
-      summary: List invoices (clinical PHI stripped)
+      summary: List invoices with integer minor-unit totals (clinical PHI stripped)
       responses:
         '200': { description: Paginated invoices }
     post:
       tags: [Billing & Payments]
-      summary: Generate invoice using server-authoritative catalog prices
+      summary: Generate invoice using server-authoritative integer minor-unit catalog prices
       requestBody:
         required: true
         content:
           application/json:
-            schema: { type: object }
+            schema:
+              type: object
+              required: [patientId, items]
+              properties:
+                patientId: { type: string }
+                appointmentId: { type: string }
+                admissionId: { type: string }
+                items:
+                  type: array
+                  items:
+                    type: object
+                    required: [serviceId, quantity]
+                    properties:
+                      serviceId: { type: string }
+                      quantity: { type: integer, minimum: 1 }
+                discountAmountMinor: { type: integer, minimum: 0 }
+                asDraft: { type: boolean }
       responses:
         '201': { description: Invoice generated }
 
   /invoices/{id}:
     get:
       tags: [Billing & Payments]
-      summary: Get invoice and payment transactions
+      summary: Get invoice and payment transactions (minor-unit integers)
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
       responses:
         '200': { description: Invoice detail }
     patch:
       tags: [Billing & Payments]
-      summary: Update Draft invoice or apply discount (accountant)
+      summary: Update Draft invoice or apply integer discountAmountMinor (accountant)
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
       requestBody:
         required: true
         content:
           application/json:
-            schema: { type: object }
+            schema:
+              type: object
+              properties:
+                discountAmountMinor: { type: integer, minimum: 0 }
       responses:
         '200': { description: Draft invoice updated }
 
@@ -985,7 +1100,7 @@ paths:
   /invoices/{id}/payments:
     post:
       tags: [Billing & Payments]
-      summary: Record simulated payment (receptionist, accountant)
+      summary: Record simulated payment using integer minor units (receptionist, accountant)
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
       requestBody:
@@ -994,9 +1109,10 @@ paths:
           application/json:
             schema:
               type: object
-              required: [amount, method]
+              required: [amountMinor, currencyCode, method]
               properties:
-                amount: { type: number, exclusiveMinimum: 0 }
+                amountMinor: { type: integer, minimum: 1 }
+                currencyCode: { type: string, minLength: 3, maxLength: 3, example: USD }
                 method: { type: string, enum: [Cash, Card_Sim, Insurance_Sim] }
                 notes: { type: string }
       responses:
@@ -1023,7 +1139,7 @@ paths:
   /invoices/{id}/refund:
     post:
       tags: [Billing & Payments]
-      summary: Issue simulated refund with reason (accountant)
+      summary: Issue simulated refund using integer minor units with reason (accountant)
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
       requestBody:
@@ -1035,15 +1151,59 @@ paths:
               required: [reason]
               properties:
                 reason: { type: string, minLength: 5 }
-                amount: { type: number }
+                amountMinor: { type: integer, minimum: 1 }
+                currencyCode: { type: string, minLength: 3, maxLength: 3, example: USD }
       responses:
         '200': { description: Simulated refund recorded }
 
-  # 12. AI Assistant (Google Gemini)
-  /ai/clinical-summary:
+  /settings:
+    get:
+      tags: [Billing & Payments]
+      summary: Read configurable hospital currency, minorUnitDigits, tax, bed cleaning & discharge settings
+      responses:
+        '200': { description: HospitalSettings object }
+    patch:
+      tags: [Billing & Payments]
+      summary: Update configurable hospital settings (super_admin all; accountant currency/tax/discharge)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                currencyCode: { type: string, minLength: 3, maxLength: 3 }
+                currencySymbol: { type: string, maxLength: 5 }
+                minorUnitDigits: { type: integer, enum: [0, 2, 3] }
+                defaultTaxRatePercent: { type: number, minimum: 0, maximum: 100 }
+                requireBedCleaning: { type: boolean }
+                allowPartialPaymentDischarge: { type: boolean }
+      responses:
+        '200': { description: Settings updated }
+
+  # 12. AI Assistant (Google Gemini — 5 Features)
+  /ai/report-summary:
     post:
       tags: [AI Assistant]
-      summary: Summarize patient clinical history via Gemini (doctor)
+      summary: Medical Report Summarizer via Gemini (doctor; requires doctor review)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [labOrderId]
+              properties:
+                labOrderId: { type: string }
+      responses:
+        '200': { description: Assistive report summary with doctor-review disclaimer }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  /ai/notes-summary:
+    post:
+      tags: [AI Assistant]
+      summary: Doctor Notes Summarizer via Gemini (doctor; requires doctor review)
       requestBody:
         required: true
         content:
@@ -1055,33 +1215,32 @@ paths:
                 patientId: { type: string }
                 encounterLimit: { type: integer, minimum: 1, maximum: 10, default: 5 }
       responses:
-        '200': { description: Assistive clinical summary with disclaimer }
+        '200': { description: Assistive notes summary with doctor-review disclaimer }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
 
-  /ai/explain-report:
+  /ai/prescription-explanation:
     post:
       tags: [AI Assistant]
-      summary: Plain-language explanation of lab report or prescription (patient, doctor)
+      summary: Prescription Explanation in plain language (patient own finalized, doctor)
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [resourceType, resourceId]
+              required: [prescriptionId]
               properties:
-                resourceType: { type: string, enum: [lab_order, prescription] }
-                resourceId: { type: string }
+                prescriptionId: { type: string }
       responses:
-        '200': { description: Assistive explanation with disclaimer }
+        '200': { description: Assistive prescription explanation with disclaimer }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
 
-  /ai/intake-prescreen:
+  /ai/appointment-assistant:
     post:
       tags: [AI Assistant]
-      summary: Non-diagnostic symptom intake pre-screening (patient, receptionist)
+      summary: AI Appointment Assistant for non-diagnostic intake & department matching (patient, receptionist)
       requestBody:
         required: true
         content:
@@ -1091,10 +1250,30 @@ paths:
               required: [symptoms]
               properties:
                 symptoms: { type: string, minLength: 10, maxLength: 1000 }
-                duration: { type: string }
+                preferredDate: { type: string, format: date }
                 severity: { type: string, enum: [mild, moderate, severe] }
       responses:
-        '200': { description: Structured intake notes with disclaimer }
+        '200': { description: Structured booking & department guidance with disclaimer }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  /ai/hospital-analytics:
+    post:
+      tags: [AI Assistant]
+      summary: AI Hospital Analytics on aggregated non-identifiable data only (super_admin, accountant)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [from, to]
+              properties:
+                from: { type: string, format: date }
+                to: { type: string, format: date }
+                focus: { type: string, enum: [operations, finance, combined] }
+      responses:
+        '200': { description: Anonymized facility analytics insights }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
 

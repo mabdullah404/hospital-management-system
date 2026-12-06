@@ -2,11 +2,13 @@
 
 **Document ID:** `04-user-journeys-use-cases.md`  
 **Project Name:** MediCare HMS (AI-Powered Hospital Management System)  
-**Version:** 1.0  
-**Status:** Draft — Pending Stakeholder Approval  
+**Version:** 1.2  
+**Status:** Reconciled — Updated per Stakeholder Final Implementation Decisions  
 **Date:** 2026-12-06  
 **Prepared By:** Senior System Analyst  
 **References:** [01-project-brief.md](./01-project-brief.md), [02-software-requirements.md](./02-software-requirements.md), [03-roles-permissions.md](./03-roles-permissions.md)
+
+> **Revision Note (v1.2):** Standardized UC-07 on `User.permissions.canPublishLabResults` (`Boolean`, default `false`, `super_admin`-managed, backend-enforced) and UC-09 / Section 10.2 on **integer minor-unit monetary math (`amountMinor` + `currencyCode`)** via configurable `HospitalSettings`, clearing all remaining open questions. Builds on v1.1 operational lifecycles.
 
 ---
 
@@ -31,7 +33,7 @@
 | Journey Stage | User Actions | System Touchpoints | Expected Outcome | Pain Points Mitigated |
 | :--- | :--- | :--- | :--- | :--- |
 | **1. Prepare** | Logs in and views daily appointment queue & triaged patients | Doctor Dashboard → `GET /api/appointments?scope=own` | Clear queue ordered by time & readiness (`Ready_For_Doctor`) | Eliminates paper schedules and waiting-room confusion |
-| **2. Review** | Opens patient EMR, allergies, nurse vitals, and past labs; optionally triggers Gemini AI clinical summary | EMR View → `GET /api/patients/:id/emr`, `POST /api/ai/clinical-summary` | Rapid clinical overview with assistive AI disclaimer | Reduces pre-visit chart-reading time |
+| **2. Review** | Opens patient EMR, allergies, nurse vitals, and past labs; optionally triggers Gemini AI Notes/Report Summarizer | EMR View → `GET /api/v1/patients/:id/emr`, `POST /api/v1/ai/notes-summary`, `/api/v1/ai/report-summary` | Rapid clinical overview requiring doctor review | Reduces pre-visit chart-reading time |
 | **3. Consult** | Updates visit to `In_Consultation`; records chief complaint, clinical notes, and diagnosis | Encounter Form → `POST /api/encounters` | Structured encounter saved linked to patient & visit | Replaces illegible handwritten notes |
 | **4. Order** | Creates digital prescription, orders lab tests, or initiates inpatient admission order | Prescription / Lab / Admission forms → `/api/prescriptions`, `/api/labs`, `/api/admissions` | Downstream orders queued for Nurse/Billing/Patient | Eliminates lost paper requisitions |
 | **5. Finalize** | Marks encounter finalized and visit `Completed` | Encounter Finalize action → `PATCH /api/encounters/:id/finalize` | Record locked against silent edits; visible to Patient | Protects clinical integrity and continuity of care |
@@ -83,9 +85,9 @@
 | Journey Stage | User Actions | System Touchpoints | Expected Outcome | Pain Points Mitigated |
 | :--- | :--- | :--- | :--- | :--- |
 | **1. Access** | Logs into Patient Portal (or registers if enabled) | Portal Login → `POST /api/auth/login` | Sees personal dashboard scoped strictly to own records | Protects privacy against unauthorized peer access |
-| **2. Book Visit** | Browses doctors/departments and books or cancels own appointment; optionally completes AI symptom pre-screen | Booking Wizard → `POST /api/appointments`, `POST /api/ai/intake-prescreen` | Confirmed appointment slot & structured symptom summary | Eliminates long phone hold times to book visits |
-| **3. Track Visit** | Checks upcoming appointment status and queue updates | My Appointments → `GET /api/appointments?scope=own` | Clear visit date, doctor, and status visibility | Reduces uncertainty around appointment timing |
-| **4. Review Care** | Views own finalized prescriptions and published lab results; optionally asks Gemini AI for plain-language explanation | Records Portal → `GET /api/prescriptions`, `POST /api/ai/explain-report` | Understandable instructions & lab context with medical disclaimer | Reduces confusion over medical jargon |
+| **2. Book Visit** | Browses doctors/departments and books or cancels own appointment; optionally uses AI Appointment Assistant | Booking Wizard → `POST /api/v1/appointments`, `POST /api/v1/ai/appointment-assistant` | Confirmed appointment slot & structured booking guidance | Eliminates long phone hold times to book visits |
+| **3. Track Visit** | Checks upcoming appointment status and queue updates | My Appointments → `GET /api/v1/appointments?scope=own` | Clear visit date, doctor, and status visibility | Reduces uncertainty around appointment timing |
+| **4. Review Care** | Views own finalized prescriptions and published lab results/PDFs; optionally asks Gemini AI for Prescription Explanation | Records Portal → `GET /api/v1/prescriptions`, `POST /api/v1/ai/prescription-explanation` | Understandable medication instructions with medical disclaimer | Reduces confusion over medical jargon |
 | **5. Billing** | Views own itemized invoices and payment statuses | My Billing → `GET /api/invoices?scope=own` | Transparent view of charges and paid receipts | Eliminates surprise or unclear hospital bills |
 
 ---
@@ -142,8 +144,8 @@
 - **Main Success Scenario:**
   1. Receptionist searches patient directory by name/phone/MRN to verify patient is not already registered.
   2. Receptionist opens "Register Patient" form and enters demographics (full name, DOB, gender, phone, address, emergency contact, blood group).
-  3. Client submits `POST /api/patients`.
-  4. Server validates fields, generates unique Medical Record Number (MRN), persists Patient document, and optionally creates a linked `patient` portal account.
+  3. Client submits `POST /api/v1/patients` (optionally including `createPortalAccount: true` and portal email/password).
+  4. Server validates fields, generates unique Medical Record Number (MRN), persists Patient document, and—when `createPortalAccount: true`—creates a linked `User` account hardcoded to `role: 'patient'`.
   5. Client displays newly created patient profile with generated MRN.
 - **Alternative Flows:**
   - **AF-1 (Existing Patient Update):** Receptionist locates existing patient and updates phone/address/emergency contact via `PATCH /api/patients/:id`.
@@ -203,7 +205,7 @@
 - **Trigger:** Doctor starts consultation from dashboard.
 - **Main Success Scenario:**
   1. Doctor starts visit (`In_Consultation`) and opens patient EMR view.
-  2. *(Optional AI Step)* Doctor clicks "AI Clinical Summary" → Client calls `POST /api/ai/clinical-summary` with `patientId` → Server verifies Doctor care relationship, strips direct PII, queries Google Gemini API, and returns concise summary with assistive disclaimer.
+  2. *(Optional AI Step)* Doctor clicks "AI Notes Summarizer" or "Medical Report Summarizer" → Client calls `POST /api/v1/ai/notes-summary` or `/api/v1/ai/report-summary` → Server verifies care relationship, strips direct PII, queries Google Gemini API, and returns concise summary with mandatory doctor-review disclaimer.
   3. Doctor records chief complaint, clinical observations, diagnosis, and follow-up plan (`POST /api/encounters`).
   4. Doctor creates digital prescription items (`POST /api/prescriptions`) specifying drug name, dosage, frequency, duration, and instructions.
   5. Doctor finalizes encounter (`PATCH /api/encounters/:id/finalize`), transitioning appointment to `Completed`.
@@ -217,16 +219,16 @@
 
 ---
 
-### UC-07: Diagnostic Lab Ordering & Result Publishing
-- **Primary Actor:** `Doctor` (Secondary: `Nurse`, `Patient`)
+### UC-07: Diagnostic Lab Ordering, File Attachments & Result Publishing
+- **Primary Actor:** `Doctor` and Authorized `Nurse` (Secondary: `Patient`)
 - **Preconditions:** Active encounter or admitted patient under Doctor's care.
 - **Trigger:** Doctor determines diagnostic tests are required.
 - **Main Success Scenario:**
-  1. Doctor orders one or more lab tests from service catalog (`POST /api/labs`) linked to `encounterId` and `patientId`.
+  1. Doctor orders one or more lab tests from service catalog (`POST /api/v1/labs`) linked to `encounterId` and `patientId`.
   2. Order is created with status `Ordered`.
-  3. Nurse collects sample and updates status to `Sample_Collected` (`PATCH /api/labs/:id/status`).
-  4. Authorized clinical actor (`Doctor` or designated clinical staff per `UCR-009`) records test values, reference ranges, and remarks, marking status `Completed` / `Published`.
-  5. Doctor reviews finalized report; Patient can view published report in Patient Portal.
+  3. Nurse collects sample and updates status to `Sample_Collected` (`PATCH /api/v1/labs/:id/status`).
+  4. Doctor or an explicitly authorized Nurse (`User.permissions.canPublishLabResults === true`, default `false`, granted by `Super Admin` and enforced server-side) enters structured test values, optionally uploads PDF/image diagnostic files (`POST /api/v1/labs/:id/attachments`), and marks status `Published` (`PATCH /api/v1/labs/:id/results`)—emitting a mandatory `AuditLog` entry.
+  5. Doctor reviews finalized report (and may invoke Medical Report Summarizer); Patient views published report and securely downloads attachments in Patient Portal.
 - **Alternative Flows:**
   - **AF-1 (Order Cancellation):** Doctor cancels an `Ordered` lab test prior to sample collection (`Cancelled`).
 - **Error Scenarios:**
@@ -263,15 +265,15 @@
 - **Trigger:** Patient checks out of outpatient visit or reaches billing stage.
 - **Main Success Scenario:**
   1. Receptionist or Accountant opens Billing for patient and creates itemized invoice (`POST /api/invoices`) pulling service codes/prices (consultation fee, lab fees, bed/day charges) without exposing clinical notes.
-  2. Server calculates line subtotals, tax/discount defaults, and total amount server-side, saving invoice as `Issued_Unpaid`.
-  3. Actor records simulated payment (`POST /api/invoices/:id/payments`) specifying amount and method (`Cash`, `Card`, `Insurance_Sim`).
-  4. Server updates `amountPaid`, `balanceDue`, and sets status to `Paid` (or `Partially_Paid`).
-  5. Patient can view/download receipt in Patient Portal.
+  2. Server calculates line totals, tax, and invoice totals strictly in **integer minor units** (`subtotalMinor`, `taxTotalMinor`, `totalAmountMinor`, `currencyCode`, `minorUnitDigits` from `HospitalSettings`), saving invoice as `Issued_Unpaid`.
+  3. Actor records simulated payment (`POST /api/v1/invoices/:id/payments`) specifying `amountMinor` (integer `> 0`), matching `currencyCode`, and method (`Cash`, `Card_Sim`, `Insurance_Sim`).
+  4. Server atomically updates `amountPaidMinor` and `balanceDueMinor` using exact integer subtraction, and sets status to `Paid` (or `Partially_Paid`).
+  5. Patient can view/download formatted receipt in Patient Portal (display converted via `minorUnitDigits`).
 - **Alternative Flows:**
   - **AF-1 (Draft Invoice Review):** Accountant creates invoice in `Draft` state to verify multi-day inpatient charges before issuing (`Issued_Unpaid`).
-  - **AF-2 (Installment / Partial Payment):** Payment is less than `totalAmount` → status becomes `Partially_Paid` until remaining balance is settled.
+  - **AF-2 (Installment / Partial Payment):** `amountMinor < totalAmountMinor` → status becomes `Partially_Paid` until remaining `balanceDueMinor === 0`.
 - **Error Scenarios:**
-  - **EF-1 (Overpayment / Negative Amount):** Payment amount `<= 0` or exceeds `balanceDue` → Server returns `400 Bad Request`.
+  - **EF-1 (Overpayment / Negative / Float Amount):** Non-integer `amountMinor`, `amountMinor <= 0`, currency mismatch, or `amountMinor > balanceDueMinor` → Server returns `400 Bad Request`.
   - **EF-2 (Client Price Tampering):** Client submits modified unit price when role is `Receptionist` → Server always resolves authoritative prices from Service Catalog.
 - **Postconditions:** Authoritative invoice and simulated payment transaction persisted.
 
@@ -301,12 +303,12 @@
 - **Trigger:** Patient views own lab report or prescription and clicks "Explain in Simple Terms".
 - **Main Success Scenario:**
   1. Patient navigates to My Lab Reports (`GET /api/labs?scope=own`) or My Prescriptions (`GET /api/prescriptions?scope=own`).
-  2. Patient clicks "Ask AI to Explain" on a specific published record (`POST /api/ai/explain-report` with `resourceType` and `resourceId`).
+  2. Patient clicks "Explain Prescription with AI" on a finalized prescription (`POST /api/v1/ai/prescription-explanation` with `prescriptionId`).
   3. Server verifies `req.user.role === 'patient'` and `record.patientId === req.user.patientId`.
   4. Server strips personal identifiers (name, MRN, phone, DOB), constructs a bounded educational prompt, and invokes Google Gemini API.
-  5. Server returns plain-language explanation plus mandatory medical disclaimer (`"For informational purposes only; consult your doctor before making health decisions."`).
+  5. Server returns plain-language explanation plus mandatory medical disclaimer (`"For informational purposes only; follow your doctor's instructions."`).
 - **Alternative Flows:**
-  - **AF-1 (Symptom Pre-Screening):** Prior to booking/visiting, Patient uses `POST /api/ai/intake-prescreen` to structure symptom notes attached to an appointment request.
+  - **AF-1 (AI Appointment Assistant):** Prior to booking/visiting, Patient uses `POST /api/v1/ai/appointment-assistant` to structure symptoms and get non-diagnostic department suggestions.
 - **Error Scenarios:**
   - **EF-1 (Cross-Patient IDOR):** Patient passes another patient's `resourceId` → Server returns `403 Forbidden` before invoking Gemini.
   - **EF-2 (AI Rate Limit / Failure):** Patient exceeds AI quota (`429`) or Gemini times out (`503`) → Record remains readable; AI panel shows polite retry message.
@@ -467,7 +469,7 @@ stateDiagram-v2
 | `Under_Care` | `Under_Care` *(Transfer)* | `nurse`, `receptionist` | Atomic bed swap; old bed released, transfer timestamp logged. |
 | `Under_Care` | `Discharge_Initiated` | `doctor` | Requires clinical discharge summary & home instructions. |
 | `Discharge_Initiated` | `Billing_Clearance_Pending` | `nurse` | Confirms nursing discharge checklist complete; notifies Accountant. |
-| `Billing_Clearance_Pending` | `Discharged` | `accountant` (clears bill) + `receptionist`/`nurse` (finalizes) | Requires settled/approved invoice status; bed marked `Available` (or `Cleaning`). |
+| `Billing_Clearance_Pending` | `Discharged` | `accountant` (clears bill) + `receptionist`/`nurse` (finalizes) | Requires settled invoice (or `Partially_Paid` if `HospitalSettings.allowPartialPaymentDischarge` is enabled); bed enters `Cleaning` (if `requireBedCleaning` enabled) or `Available`. |
 
 ---
 
@@ -498,8 +500,8 @@ stateDiagram-v2
 | :--- | :--- | :--- | :--- |
 | `(New)` | `Draft` | `accountant` | Editable line items; invisible to Patient until issued. |
 | `(New)` / `Draft` | `Issued_Unpaid` | `receptionist` (direct issue), `accountant` | Totals computed server-side from catalog fees; visible to Patient. |
-| `Issued_Unpaid` | `Partially_Paid` | `receptionist`, `accountant` | `0 < amountPaid < totalAmount`; payment transaction appended. |
-| `Issued_Unpaid` / `Partially_Paid` | `Paid` | `receptionist`, `accountant` | `balanceDue === 0`; satisfies inpatient billing clearance gate. |
+| `Issued_Unpaid` | `Partially_Paid` | `receptionist`, `accountant` | `0 < amountPaidMinor < totalAmountMinor` (integer minor units); payment transaction appended. |
+| `Issued_Unpaid` / `Partially_Paid` | `Paid` | `receptionist`, `accountant` | `balanceDueMinor === 0`; satisfies inpatient billing clearance gate. |
 | `Draft` / `Issued_Unpaid` | `Void` | `accountant` | Requires mandatory void reason; immutable thereafter. |
 | `Partially_Paid` / `Paid` | `Refunded` | `accountant` | Requires mandatory refund reason; logs simulated reversal entry. |
 
@@ -507,16 +509,13 @@ stateDiagram-v2
 
 ## Assumptions
 
-1. **Inpatient & Bed Scope Activated for Modeling:** Because this stage explicitly requested the **Patient Admission Lifecycle**, inpatient admissions, ward/bed allocation, and discharge clearance are modeled in `04-user-journeys-use-cases.md` across `Doctor`, `Nurse`, `Receptionist`, and `Accountant` (reconciling earlier provisional item `UCR-002` in the SRS).
-2. **Lab Result Entry Actor:** Pending final confirmation of `UCR-009`, this workflow models `Nurse` updating sample collection status and `Doctor` (or an authorized clinical staff member) publishing diagnostic results.
-3. **Simulated Payments Only:** All payment, partial payment, and refund transitions represent simulated accounting records using development dummy data (no external payment gateway).
-4. **Bed Cleaning Intermediate State:** Post-discharge bed release assumes either immediate `Available` status or an optional `Cleaning` status toggled by `Nurse`/`Receptionist` (to be confirmed in Database Design).
+1. **Full 12-Module + 5-AI v1 Scope:** Inpatient admissions, Pharmacy (`Medication` inventory & dispensing), Lab PDF/image attachments, and all 5 Gemini AI workflows are confirmed for v1 within the 6 canonical roles.
+2. **Configurable Operational & Minor-Unit Rules:** `currencyCode`, `currencySymbol`, `minorUnitDigits`, `defaultTaxRatePercent`, `requireBedCleaning`, and `allowPartialPaymentDischarge` are read from `HospitalSettings` rather than hardcoded; all money values store integer `amountMinor` with zero floats.
+3. **Lab Result Entry & Auditability:** `Doctor` and `Nurse` users explicitly authorized by `Super Admin` (`User.permissions.canPublishLabResults === true`, default `false`) publish Lab Results with mandatory audit logging.
+4. **Simulated Payments Only:** All payment, partial payment, and refund transitions represent simulated accounting records using development dummy data.
 
 ---
 
-## Unresolved Questions (For Stakeholder Review)
+## Remaining Unresolved Questions
 
-1. **Bed Assignment Responsibility:** In `UC-08`, should inpatient bed assignment and final discharge release be performed by `Receptionist`, `Nurse`, or either role?
-2. **Discharge Billing Override:** If an inpatient invoice is `Partially_Paid` (e.g., approved credit/installment), should `Accountant` have the authority to grant billing clearance for discharge, or must the invoice strictly reach `Paid`?
-3. **Draft vs. Direct Invoice Creation:** Should `Receptionist` always issue invoices directly as `Issued_Unpaid`, reserving `Draft` exclusively for `Accountant` inpatient/complex billing?
-4. **AI Scope Confirmation:** Are the three modeled Gemini AI touchpoints (`clinical-summary` for `Doctor`, `explain-report` for `Patient`/`Doctor`, and `intake-prescreen` for `Patient`/`Receptionist`) the exact AI features you want built in v1?
+None — all user journeys, state transitions, and operational lifecycles are finalized and ready for implementation upon user approval.

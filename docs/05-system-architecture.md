@@ -2,11 +2,13 @@
 
 **Document ID:** `05-system-architecture.md`  
 **Project Name:** MediCare HMS (AI-Powered Hospital Management System)  
-**Version:** 1.0  
-**Status:** Draft — Pending Stakeholder Approval  
+**Version:** 1.2  
+**Status:** Reconciled — Updated per Stakeholder Final Implementation Decisions  
 **Date:** 2026-12-06  
 **Prepared By:** Senior Software Architect  
 **References:** [01-project-brief.md](./01-project-brief.md), [02-software-requirements.md](./02-software-requirements.md), [03-roles-permissions.md](./03-roles-permissions.md), [04-user-journeys-use-cases.md](./04-user-journeys-use-cases.md)
+
+> **Revision Note (v1.2):** Finalized **Recharts** for Reports & AI Hospital Analytics charting in `/client`, enforced **integer minor-unit monetary architecture (`amountMinor` + `currencyCode` + `HospitalSettings.minorUnitDigits`)** across server calculations and UI currency formatting helpers (zero floating-point money storage), and locked `User.permissions.canPublishLabResults` (`false` default, `super_admin`-only, backend-enforced). Builds on v1.1.
 
 ---
 
@@ -68,9 +70,9 @@ flowchart TB
 - `src/routes/` — Route definitions and `ProtectedRoute` / `RoleRoute` UX guards.
 - `src/services/` — Centralized HTTP client wrapper and domain API modules (`authApi`, `patientApi`, `appointmentApi`, `aiApi`, `billingApi`, etc.).
 - `src/pages/` — Role-specific dashboards and module screens.
-- `src/components/` — Reusable domain widgets + `components/ui/` for shadcn/ui primitives.
+- `src/components/` — Reusable domain widgets, **Recharts** analytics charts, and `components/ui/` for shadcn/ui primitives.
 - `src/hooks/` — Custom React hooks for data fetching, debounced search, and permissions helpers.
-- `src/utils/` — Date formatting, status badge mappers, currency formatting, and client-side form schemas.
+- `src/utils/` — Date formatting, status badge mappers, integer minor-unit currency conversion/display formatting (`formatMinorMoney`, `parseMajorToMinor`), and client-side form schemas.
 
 ### 2.3 Client-Server Interaction Diagram
 
@@ -215,16 +217,18 @@ flowchart TD
 
 The Google Gemini API operates strictly as a **server-side assistive intelligence layer** (`SC-005`, `SC-008`), decoupled behind a dedicated backend `ai.service.js` / Gemini Gateway.
 
-### 6.1 Architectural Safeguards
-- **Zero Client Exposure:** `GEMINI_API_KEY` is loaded only on the Express server. The React client interacts exclusively with `/api/ai/*` endpoints.
-- **Resource-First Authorization:** AI endpoints accept target resource IDs (e.g., `patientId`, `labOrderId`, `prescriptionId`) rather than arbitrary raw clinical text dumps where persisted data exists. Ownership and role permissions are verified before loading records.
-- **PII Stripping Layer (`piiSanitizer`):** Before building the Gemini prompt, direct personal identifiers (patient name, MRN, phone, email, address, DOB) are removed or replaced with neutral placeholders (`"Patient"`).
-- **Prompt Governance & Structured Output:** System instructions restrict Gemini to non-diagnostic, concise, factual summaries or plain-language explanations, enforcing JSON or structured section outputs.
-- **Rate Limiting & Timeout Isolation:**
-  - Dedicated per-user rate limiter on `/api/ai/*` prevents quota exhaustion.
-  - Explicit request timeout (e.g., `15–20 seconds`) prevents hung Express workers.
-  - Failures return controlled `503` responses; non-AI hospital workflows remain 100% operational.
-- **Mandatory Disclaimer:** Backend responses include an explicit `disclaimer` field rendered prominently in the UI.
+### 6.1 Architectural Safeguards & 5 AI Capabilities
+- **5 Approved AI Endpoints:**
+  1. **Medical Report Summarizer** (`/api/v1/ai/report-summary` — `doctor`)
+  2. **Doctor Notes Summarizer** (`/api/v1/ai/notes-summary` — `doctor`)
+  3. **Prescription Explanation** (`/api/v1/ai/prescription-explanation` — `patient` own, `doctor`)
+  4. **AI Appointment Assistant** (`/api/v1/ai/appointment-assistant` — `patient`, `receptionist`)
+  5. **AI Hospital Analytics** (`/api/v1/ai/hospital-analytics` — strictly `super_admin` and `accountant`, using **aggregated, non-identifiable data only**)
+- **Zero Client Exposure:** `GEMINI_API_KEY` is loaded only on the Express server. The React client interacts exclusively with `/api/v1/ai/*` endpoints.
+- **Resource-First Authorization:** Clinical/patient AI endpoints accept target resource IDs (`patientId`, `labOrderId`, `prescriptionId`) and verify ownership and role permissions before loading records.
+- **PII Stripping Layer (`piiSanitizer`):** Direct personal identifiers (name, MRN, phone, email, address, DOB) are stripped before clinical Gemini calls; **AI Hospital Analytics** transmits only numerical facility totals/rates with zero patient or staff identifiers.
+- **Doctor Review & Disclaimers:** Every clinical AI response includes a mandatory `"Requires Doctor Review — Assistive AI Only"` flag/disclaimer.
+- **Rate Limiting & Timeout Isolation:** Dedicated per-user rate limiter, `15–20s` timeout, and `503` graceful fallback ensuring core HMS workflows stay 100% operational.
 
 ### 6.2 Gemini AI Request Sequence
 
@@ -261,7 +265,7 @@ sequenceDiagram
 
 ## 7. File Storage Architecture
 
-To support optional diagnostic report attachments (`UCR-008`) or user avatars securely without coupling business logic to a specific filesystem, MediCare HMS uses a **Storage Adapter Pattern**.
+MediCare HMS activates the **Storage Adapter Pattern** in **v1** to support secure **PDF and image (`PNG`/`JPEG`) uploads for Lab Reports** while keeping business services decoupled from storage backends.
 
 ### 7.1 Storage Design
 - **Abstract Interface (`storage.service.js`):** Exposes `saveFile`, `getFileStream`, and `deleteFile` operations.
@@ -294,8 +298,9 @@ flowchart LR
 Per `SC-009` and [04-user-journeys-use-cases.md](./04-user-journeys-use-cases.md), v1 uses **simulated billing and payment workflows** with development dummy pricing data while maintaining enterprise-grade ledger integrity and future gateway readiness.
 
 ### 8.1 Architectural Principles
-- **Server-Authoritative Totals:** Invoice line items reference `ServiceCatalog` items in MongoDB. Subtotals, discounts, tax defaults, and `totalAmount` are calculated strictly on the server.
-- **Immutable Transaction Append Model:** Invoices maintain a `totalAmount`, `amountPaid`, `balanceDue`, `status`, and an append-only array/collection of `PaymentTransaction` entries (`payment`, `refund`, `adjustment`).
+- **Server-Authoritative Integer Minor-Unit Totals & Configurable Rules:** Monetary values are **never** stored as floating-point decimal numbers. `ServiceCatalog` and `Medication` store `unitPrice: { amountMinor, currencyCode }`; `HospitalSettings` configures `currencyCode`, `currencySymbol`, `minorUnitDigits` (`0`, `2`, or `3` based on ISO currency), `defaultTaxRatePercent`, and `allowPartialPaymentDischarge`. Invoice line totals, discounts, integer-rounded tax totals (`Math.round`), `totalAmountMinor`, `amountPaidMinor`, and `balanceDueMinor` execute purely in integer minor units to prevent floating-point drift on partial payments.
+- **Immutable Transaction Append Model:** Invoices maintain integer `totalAmountMinor`, `amountPaidMinor`, `balanceDueMinor`, `currencyCode`, `minorUnitDigits`, `status`, and an append-only collection of `PaymentTransaction` entries (`Payment`, `Refund`, `Adjustment`) storing positive integer `amountMinor` and matching `currencyCode`.
+- **UI Conversion & Display Rule:** Client inputs parse currency strings deterministically to integer minor units using `HospitalSettings.minorUnitDigits` without binary float multiplication errors; display components format `amountMinor / (10 ** minorUnitDigits)` using `currencySymbol` / `Intl.NumberFormat`.
 - **Role Partitioning:**
   - `Receptionist`: May generate visit invoices from catalog items and record simulated front-desk payments (`Cash`, `Card_Sim`, `Insurance_Sim`).
   - `Accountant`: Full control over `Draft` invoices, adjustments, `Void` operations, `Refunded` transactions, discharge billing clearance, and financial reports.
@@ -312,7 +317,7 @@ flowchart TD
     CatalogLookup --> LedgerSvc
     LedgerSvc --> PayAdapter["Payment Adapter (Simulated v1 Engine)"]
     PayAdapter --> TxLog["Append Immutable Payment / Refund Record"]
-    TxLog --> UpdateInv["Recalculate amountPaid, balanceDue & Invoice Status"]
+    TxLog --> UpdateInv["Recalculate amountPaidMinor, balanceDueMinor & Invoice Status"]
     UpdateInv --> MongoDB[("MongoDB: Invoices & Transactions")]
     LedgerSvc -. "Discharge Clearance Event" .-> AdmissionSvc["Inpatient Admission Gate"]
 ```
@@ -377,17 +382,14 @@ flowchart TB
 
 ## Assumptions
 
-1. **Modular Monolith Backend (v1):** The Express backend is designed as a single deployable modular monolith (`/server`) rather than microservices, which aligns with the stack and avoids unnecessary distributed complexity while keeping modules cleanly decoupled.
-2. **Single-Cookie JWT + DB Status Check:** Assumes a single `HttpOnly` JWT access cookie paired with lightweight `tokenVersion` / `isActive` verification in auth middleware (avoiding refresh-token complexity unless specifically requested).
-3. **Simulated Payments Only (v1):** Assumes no external payment provider keys or webhook endpoints are needed during development (`SC-009`).
-4. **Private Local Storage Default for Dev:** Assumes file uploads (if enabled per `UCR-008`) will use a private local folder on the Express server during development, abstracted behind a storage adapter for easy cloud migration.
-5. **Standard Validation Library:** Assumes a lightweight JS schema validator (such as `zod` or `joi` / `express-validator` in plain JS) will be selected prior to implementation to enforce DTO validation cleanly.
+1. **Modular Monolith Backend (v1):** The Express backend is a single modular monolith (`/server`) structured cleanly by domain layers.
+2. **Single-Cookie JWT + DB Status Check:** Implemented and verified (`HttpOnly`, `SameSite=Lax`, `Secure` in prod, `tokenVersion` revocation).
+3. **Integer Minor-Unit Simulated Payments (v1):** Billing/payment engine uses `ServiceCatalog`, configurable `HospitalSettings`, and strict integer `amountMinor` + `currencyCode` storage/math (zero floats).
+4. **Private Local Storage Default for Dev:** Lab PDF/image uploads use `/server/storage/private` via `localStorageProvider` in development, abstracted behind `storage.service.js`.
+5. **Standard Libraries:** `Zod` (JavaScript) is used on `/server` (already implemented in Foundation + Module 1), and **Recharts** is used on `/client` for Reports & AI Hospital Analytics visualizations.
 
 ---
 
-## Unresolved Questions (For Stakeholder Review)
+## Remaining Unresolved Questions
 
-1. **Refresh Token vs. Single Session Cookie (`UCR-007`):** Are you satisfied with a single `HttpOnly` JWT cookie (e.g., 1–8h session lifetime with DB `tokenVersion` check), or do you require a dual short-lived access + refresh token cookie architecture?
-2. **File Uploads in v1 (`UCR-008`):** Should v1 implement the File Storage Adapter for lab report PDFs/images and patient avatars, or defer file uploads and store structured text/numeric lab results only?
-3. **Validation Library Preference:** Do you have a preference for request validation on the Express backend (`Joi`, `Zod` in JS, or `express-validator`) and client form handling (`react-hook-form` + `zod` or native React state)?
-4. **Real-Time Updates:** Are standard REST polling/refetches sufficient for Receptionist/Nurse/Doctor queue updates in v1, or do you want WebSockets (e.g., Socket.IO) for live queue notifications?
+None — all system architecture decisions are finalized and ready for implementation upon user approval.

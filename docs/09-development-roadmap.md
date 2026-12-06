@@ -2,31 +2,33 @@
 
 **Document ID:** `09-development-roadmap.md`  
 **Project Name:** MediCare HMS (AI-Powered Hospital Management System)  
-**Version:** 1.0  
-**Status:** Draft — Pending Stakeholder Approval  
+**Version:** 1.2  
+**Status:** Reconciled — Updated per Stakeholder Final Implementation Decisions  
 **Date:** 2026-12-06  
 **Prepared By:** Senior Technical Project Manager  
 **References:** [01-project-brief.md](./01-project-brief.md), [02-software-requirements.md](./02-software-requirements.md), [03-roles-permissions.md](./03-roles-permissions.md), [04-user-journeys-use-cases.md](./04-user-journeys-use-cases.md), [05-system-architecture.md](./05-system-architecture.md), [06-database-design.md](./06-database-design.md), [07-api-documentation.md](./07-api-documentation.md), [08-ui-ux-design.md](./08-ui-ux-design.md)
+
+> **Revision Note (v1.2):** Finalized `User.permissions.canPublishLabResults` (default `false`, `super_admin`-only toggle via `PATCH /users/:id/permissions`, backend-enforced), **Recharts** for Reports & AI Hospital Analytics (`FE-018`/`FE-023`), and **integer minor-unit money (`amountMinor` + `currencyCode` + `HospitalSettings.minorUnitDigits`)** across `DB`/`BE`/`FE`/`QA` tasks—clearing all remaining open roadmap questions. Builds on v1.1.
 
 ---
 
 ## 1. MVP Definition
 
-### 1.1 MediCare HMS v1.0 MVP Scope
-The **Minimum Viable Product (MVP)** delivers a complete, secure, end-to-end hospital operations and AI-assisted care platform adhering strictly to all architectural and security constraints (JavaScript-only `.js`/`.jsx`, separate `/client` and `/server`, `HttpOnly` JWT cookie auth, 6-role least-privilege RBAC, server-only Google Gemini API, and synthetic dummy seed data):
+### 1.1 MediCare HMS v1.0 Confirmed Full Scope
+MediCare HMS v1.0 delivers the complete 12-module hospital operations platform and 5 Gemini AI capabilities adhering strictly to all architectural and security constraints (JavaScript-only `.js`/`.jsx`, separate `/client` and `/server`, `HttpOnly` JWT cookie auth, 6-role least-privilege RBAC, server-only Google Gemini API, and synthetic dummy seed data):
 
-1. **Identity & Access Foundation:** Login/logout, `HttpOnly` JWT sessions with `tokenVersion` revocation, 6-role RBAC (`super_admin`, `doctor`, `receptionist`, `nurse`, `accountant`, `patient`), and Super Admin staff/department/catalog management.
-2. **Public Website & Patient Onboarding:** Clean blue-and-white public landing page, doctor/department directory, and Receptionist patient registration (unique MRN) + optional Patient self-registration (`UCR-004`).
-3. **Outpatient Scheduling & Triage Flow:** Conflict-free doctor slot booking, appointment lifecycle (`Scheduled` → `Checked_In` → `In_Triage` → `Ready_For_Doctor` → `In_Consultation` → `Completed`), and Nurse vitals capture.
-4. **Clinical EMR & Diagnostics:** Doctor encounter notes (`Draft` → `Finalized` + append-only addendums), digital prescriptions, and lab test orders with structured results.
-5. **Simulated Billing & Financial Governance:** Server-authoritative itemized invoices (`ServiceCatalog`), simulated payments (`Cash`/`Card_Sim`/`Insurance_Sim`), Receptionist front-desk collection, Accountant adjustments/voids/refunds/reports with clinical PHI masked.
-6. **Assistive Gemini AI (3 Bounded Features):** Doctor Clinical Note Summarization, Patient/Doctor Plain-Language Report & Prescription Explanation, and Symptom Intake Pre-Screening—with direct PII stripped, rate limits, timeouts, graceful fallbacks, and mandatory disclaimers.
-7. **Audit & Verification:** Append-only `AuditLog` tracking security/RBAC/billing/AI events and reproducible dev dummy seed scripts.
-
-### 1.2 Conditional / Extended v1 Modules (Pending Final Stakeholder Sign-Off)
-- **Inpatient Ward, Bed & Admission Lifecycle:** Modeled in `04`–`08`; scheduled in **Sprint 5** so core outpatient + billing stabilize first, or deferred cleanly to v1.1 if outpatient-only MVP is preferred (`UCR-002`).
-- **Provisional Pharmacy Inventory & Dispense Queue:** Scheduled in **Sprint 5** pending confirmation of `UCR-002` and whether a 7th `pharmacist` role is needed.
-- **File Uploads (`StoredFile`):** Optional lab PDF/image upload adapter scheduled conditionally pending `UCR-008`.
+1. **Identity & Access Foundation + Module 1 (Completed):** Login/logout, `HttpOnly` JWT sessions with `tokenVersion` revocation, 6-role RBAC (`super_admin`, `doctor`, `receptionist`, `nurse`, `accountant`, `patient`), and Super Admin User & Staff CRUD.
+2. **Patient Onboarding & Portal Provisioning (Module 2):** Receptionist patient registration (unique MRN) with optional `createPortalAccount: true`, public self-registration, and role-based PHI masking.
+3. **Facility Hierarchy (Modules 3 & 4 — Ordered by Dependency):** **Department Management** implemented *before* **Doctor Management** because `DoctorProfile.departmentId` requires an existing `Department`.
+4. **Outpatient Scheduling, EMR, Rx & Lab Diagnostics (Modules 5–8):** Conflict-free slot booking, Nurse triage/vitals, SOAP encounters (`Draft` → `Finalized` + addendums), digital prescriptions, and Lab Orders with PDF/image uploads (`StoredFile`) and publishing by `Doctor` and authorized `Nurse` (`AuditLog` tracked).
+5. **Pharmacy Inventory & Dispensing (Module 9):** `Medication` collection CRUD, stock adjustments, and atomic dispense queue within the 6 canonical roles.
+6. **Configurable Billing, Inpatient Admissions & Reports (Modules 10–12):** `HospitalSettings` (configurable currency, tax, bed cleaning, partial-payment discharge), `ServiceCatalog`, `Invoice` + `PaymentTransaction`, `Ward`/`Bed`/`Admission` lifecycle, and operational/financial/audit reports.
+7. **Assistive Gemini AI Suite (All 5 Features Confirmed):**
+   - **Medical Report Summarizer** (`doctor`, requires doctor review)
+   - **Doctor Notes Summarizer** (`doctor`, requires doctor review)
+   - **Prescription Explanation** (`patient` own, `doctor`)
+   - **AI Appointment Assistant** (`patient`, `receptionist`)
+   - **AI Hospital Analytics** (`super_admin`, `accountant` — strictly aggregated non-identifiable data only)
 
 ---
 
@@ -64,27 +66,31 @@ The **Minimum Viable Product (MVP)** delivers a complete, secure, end-to-end hos
 
 ```mermaid
 flowchart LR
-    P0["Phase 0: /client & /server Setup + DB Config"] --> Auth["Sprint 1: User Schema + HttpOnly Auth + RBAC"]
-    Auth --> Catalog["Sprint 1: Dept, DoctorProfile & ServiceCatalog"]
-    Catalog --> PatAppt["Sprint 2: Patient MRN + Appointment Slot Engine"]
-    PatAppt --> Triage["Sprint 2: Nurse Triage & Vitals"]
-    Triage --> Clinical["Sprint 3: Encounters, Prescriptions & Lab Orders"]
-    Catalog --> Billing["Sprint 4: Invoice & PaymentTransaction Engine"]
-    Clinical --> Billing
-    Clinical --> AI["Sprint 5: Gemini AI Gateway (Summary & Explainer)"]
-    PatAppt --> AI
-    Clinical --> Inpatient["Sprint 5: Ward, Bed & Admission Lifecycle"]
-    Inpatient --> Billing
-    Billing --> QA["Sprint 6: RBAC/IDOR Matrix, AI Resilience & E2E QA"]
-    AI --> QA
+    M1["Foundation + Module 1: Auth, RBAC & Users (DONE)"] --> M2["Module 2: Patient Management (+ createPortalAccount)"]
+    M1 --> M4["Module 3 (Order): Department Management"]
+    M4 --> M3["Module 4 (Order): Doctor Management (needs departmentId)"]
+    M2 --> M5["Module 5: Appointment Management"]
+    M3 --> M5
+    M5 --> M6["Module 6: Medical Records (Vitals & Encounters)"]
+    M6 --> M7["Module 7: Prescription Management"]
+    M6 --> M8["Module 8: Laboratory (+ PDF/Image Uploads & Nurse Publish)"]
+    M7 --> M9["Module 9: Pharmacy (Medication Inventory & Dispense)"]
+    M5 --> M10["Module 10: Billing, Payments & HospitalSettings"]
+    M8 --> M10
+    M6 --> M11["Module 11: Bed & Admission Management"]
+    M10 --> M11
+    M10 --> M12["Module 12: Reports & Analytics"]
+    M11 --> M12
+    M8 --> AI["AI Suite: 5 Gemini Features (Report/Notes/Rx/Appt/Analytics)"]
+    M12 --> AI
+    AI --> QA["Final E2E, RBAC, AI & Security QA"]
 ```
 
 ### 4.2 Blocking Dependencies Summary
-- **Backend Auth/RBAC (`BE-004`–`BE-006`)** blocks every protected API endpoint and frontend `RoleRoute`.
-- **Service Catalog (`DB-004`, `BE-008`)** blocks Lab Orders, Doctor consultation fees, Ward daily rates, and server-authoritative Invoice creation.
-- **Appointment Lifecycle (`BE-011`)** blocks Nurse Triage (`BE-012`) and Doctor Consultation (`BE-013`).
-- **Published Lab/Encounter/Prescription data (`BE-013`–`BE-015`)** blocks Gemini Clinical Summary (`AI-004`) and Report Explainer (`AI-005`).
-- **Centralized Error & DTO Masking (`BE-002`, `BE-006`)** must precede Accountant/Receptionist billing views to guarantee zero PHI leakage.
+- **Department Management before Doctor Management:** `DoctorProfile.departmentId` is a required `ObjectId` referencing `Department`, so `Department` CRUD must precede `DoctorProfile` creation.
+- **Patient (`createPortalAccount`) & `Counter`:** Module 2 introduces atomic `Counter` for `MRN` generation and optionally creates a linked `User` (`role: 'patient'`) inside `POST /api/v1/patients`.
+- **Service Catalog & `HospitalSettings`:** Required prior to Lab Orders, Bed daily rates, and configurable currency/tax/discharge billing rules.
+- **Published Labs, Finalized Encounters/Prescriptions & Aggregates:** Required before Gemini AI endpoints (`Report Summarizer`, `Notes Summarizer`, `Prescription Explanation`, and non-identifiable `Hospital Analytics`).
 
 ---
 
@@ -94,16 +100,16 @@ flowchart LR
 | :--- | :--- | :---: | :---: | :--- |
 | **DB-001** | Configure Mongoose connection manager, graceful shutdown, and `.env` URI validation | P0 | 1 | — |
 | **DB-002** | Implement atomic `Counter` schema/helper for `MRN`, `APT`, `ENC`, `RX`, `LAB`, `ADM`, `INV`, `TXN` IDs | P0 | 1 | `DB-001` |
-| **DB-003** | Create `User` schema (`passwordHash` `select: false`, `tokenVersion`, 6-role enum) & `AuditLog` append-only schema | P0 | 1 | `DB-001` |
+| **DB-003** | Create `User` schema (`passwordHash` `select: false`, `tokenVersion`, `permissions.canPublishLabResults` default `false`, 6-role enum) & `AuditLog` append-only schema | P0 | 1 | `DB-001` |
 | **DB-004** | Create `Department`, `DoctorProfile` (weeklySchedule), and `ServiceCatalog` schemas + indexes | P0 | 1 | `DB-003` |
 | **DB-005** | Create `Patient` schema (`mrn` unique, sparse unique `userId`, embedded `allergies`/`emergencyContact`) | P0 | 2 | `DB-002`, `DB-003` |
 | **DB-006** | Create `Appointment` (with partial unique active-slot index) and `Vitals` (physiological bounds) schemas | P0 | 2 | `DB-004`, `DB-005` |
 | **DB-007** | Create `Encounter` (embedded `addendums[]`, finalization lock) and `Prescription` schemas | P0 | 3 | `DB-006` |
 | **DB-008** | Create `LabOrder` schema (embedded `results[]`, status enum, service ref) | P0 | 3 | `DB-004`, `DB-007` |
 | **DB-009** | Create `Ward`, `Bed` (compound `{ wardId, bedNumber }` unique), and `Admission` schemas | P1 | 5 | `DB-004`, `DB-005` |
-| **DB-010** | Create `Invoice` (PHI-free `lineItems[]`) and append-only `PaymentTransaction` schemas | P0 | 4 | `DB-004`, `DB-005` |
+| **DB-010** | Create `Invoice` & append-only `PaymentTransaction` schemas using integer minor units (`amountMinor`/`*Minor`, `currencyCode`, `minorUnitDigits`, PHI-free `lineItems[]`) | P0 | 4 | `DB-004`, `DB-005`, `DB-012` |
 | **DB-011** | Build reproducible development seed script (`seed.js`) with synthetic dummy users (all 6 roles), depts, catalog, sample patients/visits | P0 | 1 (expanded 2–5) | `DB-003`–`DB-010` |
-| **DB-012** | *(Conditional)* Create `Medication` (for Pharmacy §10) and `StoredFile` (for `UCR-008`) schemas | P2 | 5 | `DB-001` |
+| **DB-012** | Create `Medication` (Pharmacy §10), `StoredFile` (v1 Lab PDF/image uploads), and `HospitalSettings` (configurable rules) schemas | P1 | 5 | `DB-001` |
 
 ---
 
@@ -117,7 +123,7 @@ flowchart LR
 | **BE-004** | Implement Auth service & routes (`/auth/login`, `/logout`, `/me`, `/change-password`, optional `/register`) with `HttpOnly` JWT cookie + `bcrypt` | P0 | 1 | `DB-003`, `BE-002` |
 | **BE-005** | Implement `requireAuth` (`isActive` + `tokenVersion` check), `requireRole`, and Auth/AI rate limiters | P0 | 1 | `BE-004` |
 | **BE-006** | Implement `AuditLog` writer service (non-PHI metadata) and `GET /reports/audit-logs` | P0 | 1 | `DB-003`, `BE-005` |
-| **BE-007** | Implement User & Staff Governance APIs (`/users`, `/users/me`, `/:id/role`, `/:id/status` with last-admin guard) | P0 | 1 | `BE-005`, `BE-006` |
+| **BE-007** | Implement User & Staff Governance APIs (`/users`, `/users/me`, `/:id/role`, `/:id/status`, and `/:id/permissions` for `canPublishLabResults`) | P0 | 1 | `BE-005`, `BE-006` |
 | **BE-008** | Implement Department, Doctor Profile/Schedule, and Service Catalog APIs (`/departments`, `/doctors`, `/services`) | P0 | 1 | `DB-004`, `BE-005` |
 | **BE-009** | Implement Patient Registration, Search, `/patients/me`, `/emr`, and role-based PHI DTO projection masks | P0 | 2 | `DB-005`, `BE-005` |
 | **BE-010** | Implement Doctor Availability slot calculator (`GET /doctors/:id/availability`) | P0 | 2 | `DB-006`, `BE-008` |
@@ -125,12 +131,12 @@ flowchart LR
 | **BE-012** | Implement Vitals APIs (`POST /vitals`, `GET /patients/:patientId/vitals`) | P0 | 2 | `DB-006`, `BE-011` |
 | **BE-013** | Implement Clinical Encounter APIs (Draft CRUD, Finalize lock, Addendums) | P0 | 3 | `DB-007`, `BE-011` |
 | **BE-014** | Implement Prescription APIs (Draft CRUD, Finalize lock, patient/nurse scoped reads) | P0 | 3 | `DB-007`, `BE-013` |
-| **BE-015** | Implement Laboratory Order, Sample Status, and Structured Result Publication APIs (`/labs`) | P0 | 3 | `DB-008`, `BE-013` |
-| **BE-016** | Implement Wards/Beds & Inpatient Admission Lifecycle APIs (atomic bed assign/transfer, clearances, discharge) | P1 | 5 | `DB-009`, `BE-013` |
-| **BE-017** | *(Provisional)* Implement Pharmacy Catalog, Stock Adjustment & Dispense Queue APIs (`/pharmacy/*`) | P2 | 5 | `DB-012`, `BE-014` |
-| **BE-018** | *(Conditional)* Implement Storage Adapter (`localStorageProvider`) + `GET /files/:id` RBAC download proxy | P2 | 5 | `DB-012`, `BE-005` |
-| **BE-019** | Implement Server-Authoritative Invoice Generation, Draft Update, Issue, Void & Simulated Refund APIs | P0 | 4 | `DB-010`, `BE-008`, `BE-009` |
-| **BE-020** | Implement Simulated Payment Engine (`POST /invoices/:id/payments`) & PaymentTransaction ledger updates | P0 | 4 | `BE-019` |
+| **BE-015** | Implement Laboratory Order, Sample Status, PDF/Image Attachment Upload, and Doctor/Authorized-Nurse Result Publication (`/labs`) | P0 | 3 | `DB-008`, `BE-013`, `BE-018` |
+| **BE-016** | Implement Wards/Beds & Inpatient Admission Lifecycle APIs (atomic bed assign/transfer, configurable cleaning & partial-pay clearances, discharge) | P1 | 5 | `DB-009`, `BE-013`, `BE-019` |
+| **BE-017** | Implement Pharmacy `Medication` Catalog, Stock Adjustment & Dispense Queue APIs (`/pharmacy/*`) within 6-role RBAC | P1 | 5 | `DB-012`, `BE-014` |
+| **BE-018** | Implement v1 Storage Adapter (`localStorageProvider`) + `GET /api/v1/files/:id` RBAC download proxy for Lab PDF/image uploads | P1 | 3/5 | `DB-012`, `BE-005` |
+| **BE-019** | Implement `HospitalSettings` (`/settings` incl. `minorUnitDigits`) + Server-Authoritative integer minor-unit Invoice Generation, Draft Update, Issue, Void & Simulated Refund APIs | P0 | 4 | `DB-010`, `DB-012`, `BE-008`, `BE-009` |
+| **BE-020** | Implement integer minor-unit Simulated Payment Engine (`POST /invoices/:id/payments`) & `PaymentTransaction` (`amountMinor`, `currencyCode`) updates | P0 | 4 | `BE-019` |
 | **BE-021** | Implement Reports APIs (`/reports/admin-overview`, `/financial`, `/appointments`) with PHI masking | P1 | 4 | `BE-006`, `BE-011`, `BE-020` |
 | **BE-022** | Final backend security audit (helmet headers, secret checks, query scoping review) | P0 | 6 | All `BE-*` |
 
@@ -146,7 +152,7 @@ flowchart LR
 | **FE-004** | Build `AppShell`, `RoleSidebar` (dynamic 6-role menu), Top Header, and mobile `Sheet` drawer | P0 | 1 | `FE-001`, `FE-003` |
 | **FE-005** | Build reusable shared UI kit (`KpiStatCard`, `StatusBadge`, `DataTable`, `ConfirmActionDialog`, Toast/Empty/Error states) | P0 | 1 | `FE-001` |
 | **FE-006** | Build Unified Login page (`/login`) & Provisional Patient Registration page (`/register`) | P0 | 1 | `FE-003`, `BE-004` |
-| **FE-007** | Build Super Admin Dashboard, Staff/Role Management, Departments & Service Catalog pages | P0 | 1 | `FE-004`–`FE-005`, `BE-007`–`BE-008` |
+| **FE-007** | Build Super Admin Dashboard, Staff/Role Management (`canPublishLabResults` toggle for nurses), Departments & Service Catalog pages | P0 | 1 | `FE-004`–`FE-005`, `BE-007`–`BE-008` |
 | **FE-008** | Build Public Website pages (`/`, `/departments`, `/doctors`, `/services`, `/about`, `/contact`) | P1 | 2 | `FE-001`, `BE-008` |
 | **FE-009** | Build Receptionist Dashboard, Patient Directory/Registration & Edit forms | P0 | 2 | `FE-004`–`FE-005`, `BE-009` |
 | **FE-010** | Build `AppointmentSlotPicker`, Booking Wizard, and Receptionist Check-In / Queue Board | P0 | 2 | `FE-009`, `BE-010`, `BE-011` |
@@ -156,11 +162,11 @@ flowchart LR
 | **FE-014** | Build Doctor Split Clinical Workspace (`PatientBanner` with allergy alerts, SOAP Encounter form, Finalize, Addendums) | P0 | 3 | `FE-012`, `BE-013` |
 | **FE-015** | Build E-Prescription Builder & Viewer + Laboratory Ordering, Nurse Sample Queue & Result Entry/Viewer | P0 | 3 | `FE-014`, `BE-014`, `BE-015` |
 | **FE-016** | Build Patient Portal Finalized Prescriptions, Lab Reports & Vitals History views | P0 | 3 | `FE-013`, `BE-014`, `BE-015` |
-| **FE-017** | Build Receptionist Front-Desk Invoice Generator & Simulated Payment Collector + Patient `My Billing` view | P0 | 4 | `FE-009`, `FE-013`, `BE-019`, `BE-020` |
-| **FE-018** | Build Accountant Dashboard, Invoice Reconciliation, Void/Refund dialogs, Financial Reports & Billing Audit viewer | P0 | 4 | `FE-004`, `BE-019`–`BE-021` |
+| **FE-017** | Build Receptionist Front-Desk Invoice Generator & Simulated Payment Collector + Patient `My Billing` view (`minorUnitDigits` conversion & display helpers) | P0 | 4 | `FE-009`, `FE-013`, `BE-019`, `BE-020` |
+| **FE-018** | Build Accountant Dashboard, Invoice Reconciliation, Void/Refund dialogs, Reports & AI Hospital Analytics visualizations (**Recharts**), and Billing Audit viewer | P0 | 4 | `FE-004`, `BE-019`–`BE-021` |
 | **FE-019** | Build `AiAssistPanel` component (loading shimmer, `503` fallback, mandatory disclaimer) & wire into Doctor, Patient, and Receptionist screens | P1 | 5 | `FE-014`–`FE-016`, `AI-004`–`AI-006` |
 | **FE-020** | Build Inpatient Ward/Bed Board & Admission/Discharge Clearance workflows (`Doctor`, `Nurse`, `Receptionist`, `Accountant`) | P1 | 5 | `FE-004`, `BE-016` |
-| **FE-021** | *(Provisional)* Build Pharmacy Catalog (`Super Admin`) & Dispense Queue (`Nurse`/`Doctor`) views | P2 | 5 | `FE-004`, `BE-017` |
+| **FE-021** | Build Pharmacy Catalog (`Super Admin`/`Accountant` minor-unit pricing) & Dispense Queue (`Nurse`/`Doctor`) views | P1 | 5 | `FE-004`, `BE-017` |
 | **FE-022** | Mobile responsiveness & accessibility pass (`375px`, `768px`, `1280px`, table-to-card fallbacks, `44px` touch targets) | P0 | 6 | `FE-001`–`FE-021` |
 
 ---
@@ -172,11 +178,12 @@ flowchart LR
 | **AI-001** | Install & configure official Google Gemini SDK in `/server` using `process.env.GEMINI_API_KEY` with fail-fast config check | P1 | 5 | `BE-001` |
 | **AI-002** | Build `piiSanitizer` utility to strip patient names, MRN, phone, email, address, and DOB before prompt construction | P0 | 5 | — |
 | **AI-003** | Build centralized Gemini Gateway service (`gemini.service.js`) with 15–20s timeout, structured JSON/text output, and `503` fallback error mapping | P0 | 5 | `AI-001`, `AI-002` |
-| **AI-004** | Implement `POST /api/v1/ai/clinical-summary` (`doctor` role + care relationship check + encounter fetch) | P1 | 5 | `AI-003`, `BE-013`, `BE-015` |
-| **AI-005** | Implement `POST /api/v1/ai/explain-report` (`patient` own / `doctor`, `Published` lab or `Finalized` Rx check) | P1 | 5 | `AI-003`, `BE-014`, `BE-015` |
-| **AI-006** | Implement `POST /api/v1/ai/intake-prescreen` (`patient` / `receptionist`, non-diagnostic system prompt) | P1 | 5 | `AI-003`, `BE-005` |
-| **AI-007** | Attach per-user rate limiting on `/api/v1/ai/*` and emit non-PHI `AuditLog` entries (`latencyMs`, `piiStripped`, `outcome`) | P0 | 5 | `AI-004`–`AI-006`, `BE-006` |
-| **AI-008** | Verify mandatory non-diagnostic disclaimer rendering and UI resilience when Gemini key is invalid/offline | P0 | 6 | `AI-007`, `FE-019` |
+| **AI-004** | Implement `POST /api/v1/ai/report-summary` (Medical Report Summarizer — `doctor`, requires doctor review) | P1 | 5 | `AI-003`, `BE-015` |
+| **AI-005** | Implement `POST /api/v1/ai/notes-summary` (Doctor Notes Summarizer — `doctor`, requires doctor review) | P1 | 5 | `AI-003`, `BE-013` |
+| **AI-006** | Implement `POST /api/v1/ai/prescription-explanation` (`patient` own finalized / `doctor`) | P1 | 5 | `AI-003`, `BE-014` |
+| **AI-007** | Implement `POST /api/v1/ai/appointment-assistant` (`patient` / `receptionist`, non-diagnostic) | P1 | 5 | `AI-003`, `BE-008`, `BE-011` |
+| **AI-008** | Implement `POST /api/v1/ai/hospital-analytics` (`super_admin` / `accountant`, strictly aggregated non-identifiable data only) + rate limits & audit logs | P0 | 5 | `AI-003`, `BE-021` |
+| **AI-009** | Verify mandatory doctor-review/non-diagnostic disclaimers and UI resilience when Gemini key is invalid/offline | P0 | 6 | `AI-004`–`AI-008`, `FE-019` |
 
 ---
 
@@ -184,12 +191,12 @@ flowchart LR
 
 | ID | Task | Priority | Sprint | Depends On |
 | :--- | :--- | :---: | :---: | :--- |
-| **QA-001** | Unit test server utilities: `piiSanitizer`, invoice subtotal/tax/balance math, state-machine transition validators | P0 | 4–5 | `BE-011`, `BE-019`, `AI-002` |
+| **QA-001** | Unit test server utilities: `piiSanitizer`, integer minor-unit money/invoice subtotal/tax/partial-payment math (0/2/3-decimal currencies, zero floats), state-machine validators | P0 | 4–5 | `BE-011`, `BE-019`, `AI-002` |
 | **QA-002** | Integration tests for Auth (`login`, `HttpOnly` cookie flags, `logout`, `me`, `change-password`, `tokenVersion` revocation) | P0 | 1 / 6 | `BE-004`, `BE-005` |
 | **QA-003** | Comprehensive **6-Role RBAC & IDOR Negative Test Matrix** (verify `401`/`403` across every protected route and cross-patient IDs) | P0 | 6 | All `BE-*` |
 | **QA-004** | Verify clinical PHI masking for `accountant`, `receptionist`, and `super_admin` across `/patients`, `/appointments`, `/invoices`, `/reports` | P0 | 6 | `BE-009`, `BE-019`, `BE-021` |
 | **QA-005** | Concurrency/conflict tests: double-booking same doctor slot (`409`), double-assigning same bed (`409`), editing finalized encounter (`409`) | P0 | 6 | `BE-011`, `BE-013`, `BE-016` |
-| **QA-006** | Billing integrity tests: server-authoritative pricing, overpayment rejection (`400`), receptionist void denial (`403`), refund ledger math | P0 | 6 | `BE-019`, `BE-020` |
+| **QA-006** | Billing integrity & Nurse permission tests: server-authoritative minor-unit pricing, float/overpayment rejection (`400`), currency mismatch check, `canPublishLabResults` enforcement (`403`), refund ledger math | P0 | 6 | `BE-015`, `BE-019`, `BE-020` |
 | **QA-007** | Gemini AI integration & failure-mode tests (mocked/live timeout → `503` fallback, `429` rate limit, PII stripped, disclaimers present) | P0 | 6 | `AI-004`–`AI-007` |
 | **QA-008** | End-to-End UI flow verification: Outpatient journey (Register → Book → Check-In → Triage → Consult/Rx/Lab → Bill/Pay → Patient View) | P0 | 6 | `FE-001`–`FE-018` |
 | **QA-009** | End-to-End UI flow verification: Inpatient journey (Admit order → Bed assign → Ward vitals → Discharge clearances → Bed freed) | P1 | 6 | `FE-020` |
@@ -238,59 +245,48 @@ No task or sprint is marked complete until every criterion below is met:
 
 ---
 
-## 13. Master Development Checklist
+## 13. Master Development Checklist (Ordered by Sequential Module Execution)
 
-### Sprint 1 — Foundation, Auth, RBAC & Governance
-- [ ] `BE-001` / `FE-001`: Scaffold `/server` (Express JS) & `/client` (React + Vite JSX + Tailwind + shadcn/ui)
-- [ ] `DB-001` – `DB-004`: Connect MongoDB + create `Counter`, `User`, `AuditLog`, `Department`, `DoctorProfile`, `ServiceCatalog`
-- [ ] `BE-002` – `BE-006`: Error middleware, validators, HTTP-only JWT auth, RBAC + `tokenVersion` guard, Audit logger
-- [ ] `BE-007` – `BE-008`: Staff/Role governance APIs + Departments, Doctors & Catalog APIs
-- [ ] `DB-011`: Initial synthetic dev seed (`super_admin` + all 6 role test accounts + departments + catalog)
-- [ ] `FE-002` – `FE-007`: HTTP client, AuthContext, AppShell/RoleSidebar, Shared UI Kit, Login, Super Admin Dashboard
+### Foundation & Module 1 — User and Staff Management *(Completed & Verified)*
+- [x] `BE-001` / `FE-001`: Scaffold `/server` (Express ESM) & `/client` (React + Vite JSX + Tailwind + shadcn/ui patterns)
+- [x] `DB-001`, `DB-003`: Connect MongoDB + create `User` & immutable `AuditLog` schemas
+- [x] `BE-002` – `BE-006`: Error middleware, Zod + NoSQL/prototype sanitizer, HTTP-only JWT auth, 6-role RBAC + `tokenVersion` guard
+- [x] `BE-007` / `FE-002` – `FE-007`: Module 1 User & Staff CRUD + Super Admin UI + OWASP ASVS security fixes + automated tests (`15/15` server, `5/5` client)
 
-### Sprint 2 — Public Site, Patient Intake, Scheduling & Triage
-- [ ] `DB-005` – `DB-006`: `Patient`, `Appointment` (partial unique slot index), and `Vitals` schemas
-- [ ] `BE-009` – `BE-012`: Patient MRN/EMR DTO masking, Slot Availability, Appointment state machine, Vitals APIs
-- [ ] `FE-008` – `FE-013`: Public Website, Receptionist Desk, `AppointmentSlotPicker`, Nurse Triage/Vitals, Doctor Queue, Patient Portal Home
+### Module 2 — Patient Management *(Next Approved Module)*
+- [ ] `DB-002` / `DB-005`: Atomic `Counter` helper + `Patient` schema (`mrn`, sparse `userId`, allergies/emergency contact)
+- [ ] `BE-009` / `FE-009`: Patient CRUD, optional `createPortalAccount` (`patient` role), `/patients/me`, role-based PHI DTO masking, UI & tests
 
-### Sprint 3 — Clinical Encounters, Prescriptions & Diagnostics
-- [ ] `DB-007` – `DB-008`: `Encounter`, `Prescription`, and `LabOrder` schemas + finalization locks
-- [ ] `BE-013` – `BE-015`: Encounter Draft/Finalize/Addendums, Prescription CRUD/Finalize, Lab Order/Result APIs
-- [ ] `FE-014` – `FE-016`: Doctor Split Consultation Workspace, E-Rx Builder, Lab Order/Results UI, Patient Records views
+### Module 3 & Module 4 — Department Management → Doctor Management *(Dependency-Ordered)*
+- [ ] **Department Management:** `Department` schema, CRUD APIs (`/departments`), Super Admin Department UI & tests
+- [ ] **Doctor Management:** `DoctorProfile` schema (requiring `departmentId`), schedule/availability APIs (`/doctors`), Doctor Directory/Schedule UI & tests
 
-### Sprint 4 — Billing, Simulated Payments, Finance & Reports
-- [ ] `DB-010`: `Invoice` and append-only `PaymentTransaction` schemas
-- [ ] `BE-019` – `BE-021`: Server-authoritative Billing engine, Simulated Payments, Void/Refund, Reports APIs
-- [ ] `FE-017` – `FE-018`: Receptionist Front-Desk Billing, Patient `My Billing`, Accountant Dashboard & Ledger UI
+### Modules 5–8 — Appointments, Medical Records, Prescriptions & Laboratory
+- [ ] **Module 5 (`Appointment Management`):** `Appointment` partial-unique slot index, booking/check-in/status lifecycle, `AppointmentSlotPicker` UI & tests
+- [ ] **Module 6 (`Medical Records`):** `Vitals` & `Encounter` (`Draft` → `Finalized` + `addendums[]`), Nurse Triage & Doctor Split Workspace UI & tests
+- [ ] **Module 7 (`Prescription Management`):** `Prescription` schema, Doctor E-Rx Builder, Patient finalized view & tests
+- [ ] **Module 8 (`Laboratory Management`):** `LabOrder` + `StoredFile` PDF/image upload/download proxy, Doctor & authorized Nurse result publishing (`AuditLog`) & tests
 
-### Sprint 5 — Gemini AI Gateway, Inpatient Admissions & Conditional Modules
-- [ ] `AI-001` – `AI-007`: Gemini SDK, `piiSanitizer`, Timeout/Rate-Limit Gateway, 3 AI endpoints + AI audit logs
-- [ ] `FE-019`: `AiAssistPanel` integration across Doctor, Patient & Receptionist screens
-- [ ] `DB-009` / `BE-016` / `FE-020`: Wards, Beds & Inpatient Admission/Discharge lifecycle
-- [ ] `DB-012` / `BE-017`–`BE-018` / `FE-021`: *(If approved)* Provisional Pharmacy Inventory/Dispense & File Storage Adapter
+### Modules 9–12 — Pharmacy, Billing, Admissions & Reports
+- [ ] **Module 9 (`Pharmacy Management`):** `Medication` inventory schema, stock adjustments, atomic dispense queue & tests
+- [ ] **Module 10 (`Billing & Payments`):** `ServiceCatalog`, `HospitalSettings` (currency/tax/discharge rules), `Invoice`, `PaymentTransaction` & tests
+- [ ] **Module 11 (`Bed & Admission Management`):** `Ward`, `Bed` (configurable `Cleaning`/`Available`), `Admission` lifecycle & tests
+- [ ] **Module 12 (`Reports & Analytics`):** Operational, Financial, Appointment & Audit Log reports UI/APIs & tests
 
-### Sprint 6 — Verification, Security Audit & Release Readiness
-- [ ] `FE-022`: Mobile responsive (`375px`/`768px`/`1280px`) & accessibility polish
-- [ ] `QA-001` – `QA-007`: Unit, Auth, 6-Role RBAC/IDOR matrix, PHI masking, concurrency & AI resilience tests
-- [ ] `QA-008` – `QA-012`: Full E2E outpatient/inpatient walkthroughs, JS-only audit, secret hygiene scan, DoD sign-off
+### AI Suite & Final Verification
+- [ ] `AI-001` – `AI-009` / `FE-019`: Server-side Gemini Gateway (`@google/genai`), `piiSanitizer`, all 5 AI endpoints (`Report Summarizer`, `Doctor Notes Summarizer`, `Prescription Explanation`, `AI Appointment Assistant`, aggregated non-identifiable `AI Hospital Analytics`), doctor-review UI disclaimers & tests
+- [ ] `QA-003` – `QA-012`: Full cross-module RBAC/IDOR matrix, live multi-viewport responsive UI check, secret scan & DoD sign-off
 
 ---
 
 ## Assumptions
 
-1. **Sequential Task Execution:** Per Project Rule #12, implementation will proceed one approved task/sprint slice at a time after stakeholder approval of `/docs` planning.
-2. **Sprint Sizing:** Sprints are structured as logical dependency milestones (~1-week cadence for a focused full-stack workflow); calendar duration scales with team size.
-3. **Outpatient-First Critical Path:** Outpatient clinical + billing + AI features occupy Sprints 1–4 (+ AI in Sprint 5) so core value is testable before Inpatient/Pharmacy extensions.
-4. **Placeholder Decisions Reflected:** Open items from earlier documents (`UCR-002` Pharmacy & Inpatient v1 inclusion, `UCR-004` self-registration, `UCR-008` file uploads, `UCR-009` lab publisher role) are isolated in Sprint 5/conditional tasks so they do not block Sprint 1–4 foundations.
+1. **Sequential One-Module-at-a-Time Execution:** Implementation proceeds strictly one approved module at a time, updating [10-implementation-log.md](./10-implementation-log.md) and verifying tests after each module.
+2. **Department Before Doctor:** Because `DoctorProfile.departmentId` references `Department`, **Department Management** is implemented immediately before **Doctor Management**.
+3. **Full v1 Scope Confirmed:** All 12 modules, `Medication`, `StoredFile` (PDF/image lab uploads), `HospitalSettings`, `createPortalAccount`, Doctor/authorized-Nurse lab publishing, and all 5 Gemini AI features are confirmed in v1 within the 6 canonical roles.
 
 ---
 
-## Unresolved Questions (Before Starting Implementation Phase)
+## Remaining Unresolved Questions
 
-1. **MVP Scope Sign-Off (`UCR-002` / `UCR-008`):** Confirm which Sprint 5 conditional modules are required for v1 launch:
-   - Inpatient Ward/Bed Admissions (`DB-009` / `BE-016` / `FE-020`) — Yes/No?
-   - Provisional Pharmacy Catalog & Dispense Queue (`BE-017` / `FE-021`, and whether to keep within 6 roles or add `pharmacist`) — Yes/No?
-   - Lab PDF/Image File Uploads (`BE-018`) — Yes/No?
-2. **Patient Self-Registration (`UCR-004`):** Enable `POST /api/v1/auth/register` (`FE-006`) in v1, or staff-provisioned patient accounts only?
-3. **Lab Result Entry Actor (`UCR-009`):** Confirm `Doctor`, `Nurse`, or both for `PATCH /api/v1/labs/:id/results`.
-4. **First Implementation Approval:** Once you approve this roadmap (`09-development-roadmap.md`), which exact Sprint 1 task (e.g., `Phase 0 / BE-001 & FE-001` workspace scaffolding) would you like me to implement first?
+None — all architectural, schema, API, UI/UX, and implementation roadmap decisions are finalized. Ready to begin **Module 2: Patient Management** (plus the `User.permissions.canPublishLabResults` schema/API/UI delta prior to Lab Management) upon user approval.

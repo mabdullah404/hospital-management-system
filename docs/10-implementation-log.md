@@ -143,3 +143,55 @@
 - **Client Tests (`npm.cmd test` in `/client`):** `5/5` passed (`vitest run`, `0` warnings).
 - **Client Production Build (`npm.cmd run build` in `/client`):** Passed (`1,627` modules in `3.03 s`).
 - **Dependency Audit (`npm.cmd audit --omit=dev`):** `/client` = `0` vulnerabilities; `/server` = `1` high advisory (`zod <4.6.6`, `GHSA-mrhx-c7xc-m3w5`, mitigated via `100kb` payload limit and tracked in `12-security-audit.md`).
+
+---
+
+## Entry 4 — Sprint 2: Patient Management (Backend, Frontend, QA & Audit Fixes)
+
+**Date:** 2026-12-06  
+**Aligned Specification Version:** v1.2 ([03-roles-permissions.md](./03-roles-permissions.md), [06-database-design.md](./06-database-design.md), [07-api-documentation.md](./07-api-documentation.md), [openapi.yaml](./openapi.yaml), [08-ui-ux-design.md](./08-ui-ux-design.md))  
+**Scope Completed:** Implemented Module 2 (**Patient Management**) across `/server` and `/client`, verified all 6 Sprint 2 user stories (`US-201`–`US-206`), performed Sprint 2 backend/frontend QA and audit remediations, and preserved strict separation from unrelated modules.
+
+### 1. Created & Updated Files Summary
+
+#### Server (`/server` — Express.js ESM + Mongoose)
+- `server/src/models/Counter.js` *(new)* — Atomic `Counter` schema and race-safe `generateSequenceId('MRN')` generating immutable `MRN-YYYY-NNNN` identifiers.
+- `server/src/models/Patient.js` *(new)* — `Patient` schema with unique immutable `mrn`, partial sparse unique `userId`, DOB `<= today` guard, demographic/blood-group enums, embedded `address` / `emergencyContact`, Tier 2 clinical `allergies[]` / `chronicConditions[]`, temporary `assignedClinicianIds[]`, and directory indexes.
+- `server/src/validators/patient.validator.js` *(new)* — Strict Zod DTOs (`patientIdParamSchema`, `listPatientsQuerySchema` bounded `limit <= 100`, `createPatientSchema` with conditional `createPortalAccount` email/password, `patchPatientSchema`, `updateSelfPatientSchema`).
+- `server/src/services/patient.service.js` *(new)* — Role-masked projections (`projectPatientForRole`), deny-by-default `assertClinicalPatientAccess`, `executeWithOptionalTransaction` (MongoDB multi-document transaction when supported + compensating rollback fallback on standalone servers preventing orphaned `User`/`Patient` docs), cross-domain `403` guards, and non-PHI `AuditLog` events (`PATIENT_CREATED`, `PATIENT_PORTAL_ACCOUNT_CREATED`, `PATIENT_UPDATED`, `PATIENT_CLINICAL_BACKGROUND_UPDATED`, `PATIENT_SELF_PROFILE_UPDATED`, and RBAC/IDOR denials).
+- `server/src/controllers/patient.controller.js` & `server/src/routes/patient.routes.js` *(new)* — Protected `/api/v1/patients` router (`GET /`, `POST /`, `GET /me`, `PATCH /me`, `GET /:id`, `PATCH /:id`), matching v1.2 §3.1–3.5 RBAC (restricting `super_admin` to directory summary and intake, excluding `GET/PATCH /:id`).
+- `server/src/app.js` & `server/package.json` *(updated)* — Mounted `/api/v1/patients` and added `seed:patients` script.
+- `server/src/seeds/seedPatients.js` *(new)* — Idempotent synthetic patient seed (`MRN-2026-0001` Tariq Hasan linked to `patient@medicare.local`, unassigned `MRN-2026-0002` Sara Ali, and `Counter` `$max: { seq: 2 }`).
+- `server/tests/patients.test.js` *(new)* — 8 unit/integration test cases covering schema/MRN concurrency, portal transactions + rollback + `409`, role projections, deny-by-default clinical scoping, self-ownership/IDOR, pagination bounds, idempotent seed, and all non-PHI audit events.
+
+#### Client (`/client` — React + Vite JSX)
+- `client/src/services/patientApi.js` *(new)* — API wrapper for `/patients` and `/patients/me`.
+- `client/src/components/patients/PatientForm.jsx` *(new)* — Validated registration/edit form with conditional `createPortalAccount` fields and inline error handling.
+- `client/src/pages/patients/PatientsDirectoryPage.jsx` *(new)* — Patient Management dashboard (KPI summary cards, search by name/MRN/phone, gender/blood-group/status filters, pagination, desktop table + `< 1024px` mobile cards, responsive `sm:grid-cols-2 lg:grid-cols-12` toolbar, `super_admin` directory-summary mode, loading/error/empty/success states, and registration modal).
+- `client/src/pages/patients/PatientDetailPage.jsx` & `client/src/pages/patients/MyPatientProfilePage.jsx` *(new)* — Role-projected detail view, `receptionist`-only demographic editor, `doctor`/`nurse`-only `Clinical Background (PHI)` editor with blank-substance validation, and patient `/app/patient/record` self-service contact page (showing `MRN`, `DOB`, `gender`, `bloodGroup`, read-only `allergies` & `chronicConditions`, and unlinked `404` guidance).
+- `client/src/App.jsx`, `client/src/utils/roles.js`, & `client/src/pages/RoleDashboardShellPage.jsx` *(updated)* — Protected `RoleRoute` entries (`/app/patients`, `/app/patients/:id`, `/app/patient/record`), dynamic role sidebar links, and Module 2 workspace cards.
+- `client/tests/patients.test.jsx` *(new)* — 8 Vitest + React Testing Library integration tests covering directory rendering, search/filters/pagination, `createPortalAccount`, client validation errors, role PHI masking, self-service updates, loading/empty/error states, and responsive mobile cards.
+
+### 2. Completed Sprint 2 User Stories (`US-201` – `US-206`)
+- **`US-201`:** Patient registration with validated demographics & atomic `MRN-YYYY-NNNN` generation.
+- **`US-202`:** Optional linked Patient Portal provisioning (`createPortalAccount`) with transaction & compensating rollback safety.
+- **`US-203`:** Role-scoped directory search, gender/blood-group/status filters, and bounded pagination.
+- **`US-204`:** Role-partitioned Patient Profile viewing (`Accountant` billing contact only; `Super Admin` directory summary; `Receptionist` demographics; `Doctor`/`Nurse` assigned PHI) and updates.
+- **`US-205`:** Patient self-service `/app/patient/record` (`/api/v1/patients/me`) contact updates with read-only clinical identity.
+- **`US-206`:** Responsive desktop/tablet/mobile React UI with loading, error/retry, empty, and success states.
+
+### 3. Verification Results (Observed After Final Code Edit)
+
+| Check | Command | Outcome | Notes |
+| :--- | :--- | :--- | :--- |
+| **Backend Test Suite** | `npm.cmd test` (in `/server`) | **Passed (23 / 23)** | `auth.test.js`: 7/7, `patients.test.js`: 8/8, `security-db-perf.test.js`: 5/5 (`/auth/me` p95 `8.98ms`), `users.test.js`: 3/3 (`0` failed, `0` skipped). |
+| **Frontend Test Suite** | `npm.cmd test` (in `/client`) | **Passed (13 / 13)** | `app.test.jsx`: 5/5, `patients.test.jsx`: 8/8 (`0` failed, `0` skipped). |
+| **Client Production Build** | `npm.cmd run build` (in `/client`) | **Passed** | `vite v6.4.6` built `dist/` cleanly in `4.16s` (`1632` modules, `dist/assets/index-BW3Xjv36.js` `390.89 kB`). |
+| **JavaScript-Only Check** | File scan for `*.ts`, `*.tsx` in `server/`, `client/` | **Passed (0 TS files)** | Strictly `.js` and `.jsx` files across backend and frontend. |
+
+### 4. Known Technical Debt (`TD-01` – `TD-05`)
+- **`TD-01` (`Sprint 1` → `Sprint 8`):** Implement `User.permissions.canPublishLabResults` (`Boolean`, default `false`), `PATCH /api/v1/users/:id/permissions`, and Staff Management UI toggle from `v1.2` prior to Laboratory Management (`Sprint 8`).
+- **`TD-02` (`Sprint 2` → `Sprints 4, 5, 11`):** `assertClinicalPatientAccess` uses temporary deny-by-default `assignedClinicianIds` scoping until `Appointment` (`Sprint 5`) and `Admission` (`Sprint 11`) models exist; UI clinician assignment awaits Doctor Management (`Sprint 4`).
+- **`TD-03` (`Sprint 2` → `Sprint 6`):** Consolidated `GET /api/v1/patients/:id/emr` awaits `Vitals`, `Encounter`, `Prescription`, and `LabOrder` collections (`Sprints 6–8`).
+- **`TD-04` (Replica-Set Native Tx vs Standalone Rollback):** Local `MongoMemoryServer` runs standalone topology, verifying compensating rollback rather than live wiredTiger multi-document transactions (supported structurally via `executeWithOptionalTransaction`).
+- **`TD-05` (Live Browser E2E Coverage):** Live browser session + MongoDB inspection verified Scenarios 1–8 (`Super Admin`, `Receptionist` registering `MRN-2026-0003` + portal login, `Patient` login + self-update + `403` directory check, `Doctor` login/logout) prior to user tab takeover at `Nurse` (`MRN-2026-0001`); automated unit/integration suites cover all Nurse & Accountant paths.

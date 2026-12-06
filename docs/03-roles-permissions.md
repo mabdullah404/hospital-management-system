@@ -2,11 +2,13 @@
 
 **Document ID:** `03-roles-permissions.md`  
 **Project Name:** MediCare HMS (AI-Powered Hospital Management System)  
-**Version:** 1.0  
-**Status:** Draft — Pending Stakeholder Approval  
+**Version:** 1.2  
+**Status:** Reconciled — Updated per Stakeholder Final Implementation Decisions  
 **Date:** 2026-12-06  
 **Prepared By:** Senior Security Architect  
 **References:** [01-project-brief.md](./01-project-brief.md), [02-software-requirements.md](./02-software-requirements.md)
+
+> **Revision Note (v1.2):** Finalized `User.permissions.canPublishLabResults` (`Boolean`, default `false`, `super_admin`-only mutation via `PATCH /api/v1/users/:id/permissions`, strictly backend-enforced on Lab result publication/attachment routes) and aligned minor-unit billing visibility & `Recharts` analytics permissions. Builds on v1.1 6-role reconciliation.
 
 ---
 
@@ -29,7 +31,7 @@ This RBAC specification applies the following foundational security controls:
 | **Accountant** | `accountant` | Finance & Billing Governance |
 | **Patient** | `patient` | Care Recipient (Self-Service) |
 
-> **Scope Alignment Note:** This document defines the authoritative 6-role model specified for MediCare HMS. Prior provisional references in `02-software-requirements.md` to separate `Lab Technician` or `Pharmacist` roles should be reconciled during SRS review (see **Assumptions** and **Unresolved Questions**).
+> **Scope Alignment Note:** MediCare HMS v1 operates strictly with the **6 canonical roles** above (`super_admin`, `doctor`, `receptionist`, `nurse`, `accountant`, `patient`). No additional roles are introduced; Laboratory and Pharmacy workflows are cleanly partitioned across these 6 roles using least-privilege permissions.
 
 ---
 
@@ -72,24 +74,27 @@ This RBAC specification applies the following foundational security controls:
   - **Cannot** create or modify staff accounts or roles.
 
 ### 1.4 Nurse (`nurse`)
-- **Primary Mandate:** Triage, vital signs capture, and clinical care support.
+- **Primary Mandate:** Triage, vital signs capture, clinical care support, authorized lab/pharmacy fulfillment, and ward care.
 - **Responsibilities:**
   - View scheduled/checked-in patients under care and read active clinical context needed for care delivery (allergies, vitals, doctor orders/prescriptions, nursing-relevant notes).
   - Record and update patient vital signs (BP, temperature, pulse, SpO2, weight, height) and triage observations.
-  - Update pre-consultation readiness status (e.g., `Checked-In` → `Triage Complete` / `Ready for Doctor`) and assist with ordered lab sample-collection status updates.
+  - Update pre-consultation readiness status (`Checked_In` → `In_Triage` → `Ready_For_Doctor`) and lab sample status (`Sample_Collected`, `In_Progress`).
+  - **Authorized Lab Result Publishing:** Enter structured lab results, upload PDF/image lab attachments, and publish Lab Results **only when `user.permissions.canPublishLabResults === true`** (default `false`; granted/revoked exclusively by `super_admin` and enforced on the backend with mandatory `AuditLog`).
+  - **Pharmacy Support:** View finalized prescriptions in the dispense queue, mark medications dispensed (decrementing `Medication` stock atomically), and record ward/pharmacy stock adjustments.
+  - Complete inpatient nursing discharge checklists and update bed cleaning transitions if configured.
 - **Least-Privilege Boundaries:**
-  - **Cannot** create/modify physician diagnoses or issue/alter prescriptions.
-  - **Cannot** access billing/invoices, financial reports, or staff account management.
+  - **Cannot** create/modify physician diagnoses or issue/alter digital prescriptions.
+  - **Cannot** access billing/invoices, financial reports, AI Hospital Analytics, or staff account management.
   - **Cannot** view unassigned patients' historical records outside active care workflows.
 
 ### 1.5 Accountant (`accountant`)
-- **Primary Mandate:** Financial administration, billing accuracy, payment reconciliation, and revenue reporting.
+- **Primary Mandate:** Financial administration, billing accuracy, payment reconciliation, configurable tax/currency rules, and aggregated analytics.
 - **Responsibilities:**
   - Manage itemized patient invoices (create, review, update draft items, void/adjust with reason, process simulated refunds/settlements).
-  - Reconcile payments and maintain billing service/fee schedules (in coordination with `Super Admin` catalog rules).
-  - View financial dashboards, revenue summaries, outstanding balances, and billing audit logs.
+  - Reconcile payments, maintain billing service/fee schedules, and configure currency, tax, and partial-payment discharge settings (`HospitalSettings`).
+  - View financial dashboards, revenue summaries, outstanding balances, billing audit logs, and **AI Hospital Analytics** (aggregated, non-identifiable metrics only).
 - **Least-Privilege Boundaries:**
-  - **Strictly denied** all clinical PHI: cannot view clinical notes, diagnoses, vitals, allergies, prescriptions, or diagnostic lab values/findings. Sees only non-clinical billable line-item codes/descriptions and amounts.
+  - **Strictly denied** all clinical PHI: cannot view clinical notes, diagnoses, vitals, allergies, prescriptions, or diagnostic lab values/findings/attachments. Sees only non-clinical billable line-item codes/descriptions and amounts.
   - **Cannot** book/modify clinical appointments or manage staff user accounts/roles.
 
 ### 1.6 Patient (`patient`)
@@ -123,12 +128,16 @@ This RBAC specification applies the following foundational security controls:
 | **Appointments** | `R (agg/audit)` | `R (own), U (status)` | `C, R, U, D**` | `R (dept/assigned), U (triage status)` | `-` | `C, R, U (own)` |
 | **Clinical Encounters & Diagnoses** | `-` | `C, R, U (own draft)` | `-` | `R (assigned care summary)` | `-` | `R (own finalized)` |
 | **Prescriptions** | `-` | `C, R, U (own draft)` | `-` | `R (assigned)` | `-` | `R (own finalized)` |
-| **Lab Orders & Results** | `-` | `C, R (order & review)` | `-` | `R, U (sample status)` | `-` | `R (own published)` |
+| **Lab Orders, Results & Attachments** | `-` | `C, R, U (order, upload & publish)` | `-` | `R, U (sample & authorized publish)` | `-` | `R (own published & files)` |
+| **Medications & Pharmacy Dispense** | `C, R, U, D* (catalog)` | `R, U (dispense)` | `-` | `R, U (stock & dispense)` | `R, U (pricing)` | `-` |
+| **Hospital Settings (`HospitalSettings`)** | `R, U (all config)` | `R (non-fee)` | `R (ops rules)` | `R (bed rules)` | `R, U (currency/tax/discharge)` | `-` |
 | **Invoices (Front-Desk / Billing)** | `R (agg)` | `-` | `C, R (intake/visit)` | `-` | `C, R, U, D**` | `R (own)` |
 | **Payments, Refunds & Adjustments** | `R (agg/audit)` | `-` | `C, R (collect only)` | `-` | `C, R, U (reconcile/void)` | `R (own)` |
 | **Financial Reports & Ledger** | `R (summary)` | `-` | `-` | `-` | `R` | `-` |
-| **AI: Clinical Summarizer (Gemini)** | `-` | `C (assigned)` | `-` | `-` | `-` | `-` |
-| **AI: Patient Explainer / Intake** | `-` | `C (assigned)` | `C (intake assist)` | `-` | `-` | `C (own)` |
+| **AI: Doctor Notes & Medical Report Summarizer** | `-` | `C (assigned)` | `-` | `-` | `-` | `-` |
+| **AI: Prescription Explanation** | `-` | `C (assigned)` | `-` | `-` | `-` | `C (own finalized)` |
+| **AI: Appointment Assistant** | `-` | `-` | `C (intake assist)` | `-` | `-` | `C (own)` |
+| **AI: Hospital Analytics (Aggregated)** | `C (agg non-PHI)` | `-` | `-` | `-` | `C (agg non-PHI)` | `-` |
 | **Security & Audit Logs** | `R` | `-` | `-` | `-` | `R (billing audit only)` | `-` |
 
 > **Immutability & Delete (`*` / `**`) Rules:**
@@ -143,18 +152,18 @@ Each frontend route group and corresponding backend API prefix enforces explicit
 
 | Module | API Base Prefix | Allowed Roles | Explicitly Denied Roles | Access Notes |
 | :--- | :--- | :--- | :--- | :--- |
-| **Auth & Session** | `/api/auth` | Public (`login`, `logout`), All Authenticated (`me`, `change-password`) | Unauthenticated on `/me` | Self-registration (`/register`) allowed only if enabled per `UCR-004` and locked to `patient` role. |
-| **Admin & Staff Governance** | `/api/admin`, `/api/users` | `super_admin` | `doctor`, `receptionist`, `nurse`, `accountant`, `patient` | Non-admins may only access `/api/users/me` for own safe profile. |
-| **Departments & Catalog** | `/api/departments`, `/api/services` | Read: All staff (`patient` gets public dept/doctor directory); Write: `super_admin` (`accountant` limited to fee fields if approved) | `patient` from fee catalog admin views | Public/patient view strips internal cost/admin fields. |
-| **Patient Directory & EMR** | `/api/patients` | `receptionist`, `doctor`, `nurse`, `patient` (own `/me` only), `accountant` (billing contact fields only), `super_admin` (directory metadata only) | Clinical sub-routes (`/emr`, `/vitals`) denied to `receptionist`, `accountant`, `super_admin` | Field-level projection varies strictly by role. |
-| **Appointments & Queue** | `/api/appointments` | `receptionist`, `doctor`, `nurse`, `patient` (own), `super_admin` (metrics/read) | `accountant` | Doctors see own appointments; Nurses see assigned/active clinic queue; Patients see own only. |
-| **Clinical Encounters** | `/api/encounters` | `doctor` (C/R/U), `nurse` (R care summary), `patient` (R own finalized) | `super_admin`, `receptionist`, `accountant` | Draft encounters are invisible to `patient` until finalized by `doctor`. |
-| **Vitals & Triage** | `/api/vitals` | `nurse`, `doctor`, `patient` (R own) | `super_admin`, `receptionist`, `accountant` | Captured per visit or patient encounter. |
-| **Prescriptions** | `/api/prescriptions` | `doctor` (C/R/U draft), `nurse` (R assigned), `patient` (R own finalized) | `super_admin`, `receptionist`, `accountant` | Read-only once finalized/issued. |
-| **Diagnostics & Labs** | `/api/labs` | `doctor` (C/R), `nurse` (R/U sample status), `patient` (R own published) | `super_admin`, `receptionist`, `accountant` | Pending/unpublished lab drafts hidden from `patient` *(result entry actor pending `UCR-008` / `UCR-009`)*. |
-| **Billing & Finance** | `/api/invoices`, `/api/finance` | `accountant` (full), `receptionist` (create/collect front-desk invoices), `patient` (R own invoices), `super_admin` (summary metrics) | `doctor`, `nurse` | `/api/finance/*` reports restricted exclusively to `accountant` and `super_admin` (summary). |
-| **AI Assistant (Gemini)** | `/api/ai` | Endpoint-specific: `/clinical-summary` (`doctor`), `/explain-report` (`patient`, `doctor`), `/intake-prescreen` (`patient`, `receptionist`) | `accountant`, `super_admin`, `nurse` (unless explicitly expanded) | All endpoints require verified resource ownership prior to Gemini invocation. |
-| **Audit Logs** | `/api/audit-logs` | `super_admin` (all), `accountant` (financial events only) | `doctor`, `receptionist`, `nurse`, `patient` | Append-only; no role may update or delete audit logs. |
+| **Auth & Session** | `/api/v1/auth` | Public (`login`, `register` locked to `patient`, `logout`), All Auth (`me`, `change-password`) | Unauthenticated on `/me` | Self-registration always hardcodes `role: 'patient'`. |
+| **Admin, Users & Settings** | `/api/v1/users`, `/api/v1/settings` | `super_admin` (users & all settings), `accountant` (currency/tax/discharge settings) | `doctor`, `receptionist`, `nurse`, `patient` (write) | Non-admins may access `/api/v1/users/me` and read operational config. |
+| **Departments & Catalog** | `/api/v1/departments`, `/api/v1/doctors`, `/api/v1/services` | Read: All auth roles; Write: `super_admin` (`doctor` own schedule; `accountant` service fees) | `patient` from internal cost/fee admin | `Department` implemented prior to `DoctorProfile`. |
+| **Patient Directory & EMR** | `/api/v1/patients` | `receptionist` (incl. `createPortalAccount`), `doctor`, `nurse`, `patient` (`/me` only), `accountant` (billing contact only), `super_admin` (directory metadata) | `/emr`, `/vitals` denied to `receptionist`, `accountant`, `super_admin` | `createPortalAccount: true` creates linked `patient` user only. |
+| **Appointments & Queue** | `/api/v1/appointments` | `receptionist`, `doctor` (own), `nurse` (queue), `patient` (own), `super_admin` (metrics/read) | `accountant` | Doctors see own appointments; Nurses see active clinic queue; Patients see own only. |
+| **Clinical Encounters & Vitals** | `/api/v1/encounters`, `/api/v1/vitals` | `doctor` (C/R/U), `nurse` (R care summary, C/R/U vitals), `patient` (R own finalized) | `super_admin`, `receptionist`, `accountant` | Draft encounters invisible to `patient` until finalized. |
+| **Prescriptions** | `/api/v1/prescriptions` | `doctor` (C/R/U draft), `nurse` (R assigned), `patient` (R own finalized) | `super_admin`, `receptionist`, `accountant` | Immutable once finalized. |
+| **Diagnostics, Labs & Files** | `/api/v1/labs`, `/api/v1/files` | `doctor` (order, upload, publish), `nurse` (sample status + authorized result publish/upload), `patient` (R own published & attachments) | `super_admin`, `receptionist`, `accountant` | Lab publication & file downloads are audit-logged; PDF/image uploads gated by `StoredFile`. |
+| **Pharmacy & Medications** | `/api/v1/pharmacy` | `super_admin` (catalog CRUD), `nurse` (stock adjust & dispense), `doctor` (read & dispense), `accountant` (catalog pricing) | `receptionist`, `patient` | Atomic stock decrement on dispense; all actions audited. |
+| **Billing, Finance & Admissions** | `/api/v1/invoices`, `/api/v1/admissions` | `accountant` (billing/finance + discharge clear), `receptionist` (checkout invoices/payments + bed assign), `doctor` (admit/discharge order), `nurse` (ward care/checklist), `patient` (own) | `doctor`/`nurse` from `/invoices`; `accountant` from clinical admission notes | Bed cleaning & partial-payment discharge obey `HospitalSettings`. |
+| **AI Assistant (Gemini)** | `/api/v1/ai` | `/report-summary` (`doctor`), `/notes-summary` (`doctor`), `/prescription-explanation` (`patient`, `doctor`), `/appointment-assistant` (`patient`, `receptionist`), `/hospital-analytics` (`super_admin`, `accountant`) | `nurse` (unless expanded), unauthorized cross-role callers | Clinical AI outputs require doctor review; Analytics uses aggregated non-identifiable data only. |
+| **Audit Logs** | `/api/v1/reports/audit-logs` | `super_admin` (all), `accountant` (billing events only) | `doctor`, `receptionist`, `nurse`, `patient` | Append-only; no role may update or delete audit logs. |
 
 ---
 
@@ -187,16 +196,16 @@ Authorization does not stop at role checks; record-level **Data Ownership Rules*
 5. **Anti-IDOR Parameter Validation:**
    - All MongoDB ObjectId route parameters (`:id`, `:patientId`, `:appointmentId`) must pass format validation (`400 Bad Request` on invalid ID) before querying, followed by role-scoped ownership checks.
 6. **AI Resource Binding:**
-   - Endpoints like `POST /api/ai/clinical-summary` or `POST /api/ai/explain-report` must accept a target resource ID (e.g., `patientId`, `labOrderId`, `prescriptionId`), verify the caller's role and ownership of that resource first, and fetch context directly from MongoDB rather than trusting arbitrary clinical text injected by the client.
+   - Endpoints like `POST /api/v1/ai/notes-summary`, `POST /api/v1/ai/report-summary`, or `POST /api/v1/ai/prescription-explanation` must accept a target resource ID (e.g., `patientId`, `labOrderId`, `prescriptionId`), verify the caller's role and ownership of that resource first, and fetch context directly from MongoDB rather than trusting arbitrary clinical text injected by the client.
 
 ---
 
 ## 6. Role Assignment Rules
 
-1. **Exclusive Assignment Authority:** Only an authenticated, active `super_admin` may assign or change user roles (`POST /api/users`, `PATCH /api/users/:id/role`).
+1. **Exclusive Assignment Authority:** Only an authenticated, active `super_admin` may assign/change user roles (`POST /api/v1/users`, `PATCH /api/v1/users/:id/role`) or toggle per-nurse `User.permissions.canPublishLabResults` (`PATCH /api/v1/users/:id/permissions`, default `false`).
 2. **Prohibition of Self-Privilege Escalation:**
-   - Self-service profile endpoints (`PATCH /api/users/me`) must explicitly allowlist editable fields (e.g., `name`, `phone`) and **strip/reject** `role`, `isActive`, or `permissions` fields.
-   - Public registration (if enabled for patients) must hardcode `role: 'patient'` server-side and reject or ignore any `role` field in the request body.
+   - Self-service profile endpoints (`PATCH /api/v1/users/me`) must explicitly allowlist editable fields (e.g., `fullName`, `phone`) and **strip/reject** `role`, `isActive`, `permissions`, or `tokenVersion` fields.
+   - Public registration (and `Receptionist` `createPortalAccount`) must hardcode `role: 'patient'` and `permissions: { canPublishLabResults: false }` server-side.
 3. **Single Primary Role Policy:** Each user account in v1 holds exactly one canonical role from the 6 approved roles to preserve clean Separation of Duties.
 4. **Last Super Admin Safeguard:** The server must reject any request attempting to deactivate, delete, or demote the sole remaining active `super_admin` account (`409 Conflict`).
 5. **Immediate Session Invalidation on Role/Status Change:**
@@ -258,27 +267,23 @@ Incoming Request (with HttpOnly JWT Cookie)
 
 ### 8.3 Google Gemini AI Sensitive Data Rules
 1. **PII Stripping Before AI Calls:** Prior to sending clinical notes, prescriptions, or lab values to the Google Gemini API, the backend AI service must strip direct personal identifiers (patient full name, email, phone, address, MRN, date of birth) and transmit only de-identified clinical/measurement context.
-2. **Server-Side Secret Isolation:** `GEMINI_API_KEY` is read exclusively by the server AI service module and never forwarded to the React client.
-3. **AI Logging Hygiene:** Audit/operational logs for AI calls record `requestId`, `userId`, `role`, `featureType`, `timestamp`, and `status`—never logging raw clinical prompts or full patient narratives in plain server logs.
-4. **Development Data Rule:** All testing and seeding of Tier 2 and Tier 3 data during development must use synthetic dummy records exclusively.
+2. **Aggregated Non-Identifiable Data for AI Hospital Analytics:** `POST /api/v1/ai/hospital-analytics` (restricted to `super_admin` and `accountant`) must compute numerical facility aggregates (appointment counts, bed occupancy %, revenue totals by category) on MongoDB first and transmit **only** anonymous aggregate statistics to Gemini—never patient records, names, MRNs, or clinical narratives.
+3. **Doctor Review & Disclaimers:** All clinical AI outputs (Medical Report Summarizer, Doctor Notes Summarizer) carry a mandatory `"Requires Doctor Review — Assistive AI Only"` disclaimer.
+4. **Server-Side Secret Isolation:** `GEMINI_API_KEY` is read exclusively by the server AI service module and never forwarded to the React client.
+5. **AI Logging Hygiene:** Audit/operational logs for AI calls record `requestId`, `userId`, `role`, `featureType`, `timestamp`, and `status`—never logging raw clinical prompts or full patient narratives in plain server logs.
+6. **Development Data Rule:** All testing and seeding of Tier 2 and Tier 3 data during development must use synthetic dummy records exclusively.
 
 ---
 
 ## Assumptions
 
-1. **Authoritative 6-Role Model:** Based on your explicit instruction, MediCare HMS v1 uses exactly six roles: `Super Admin`, `Doctor`, `Receptionist`, `Nurse`, `Accountant`, and `Patient`.
-2. **Lab Result Entry & Pharmacy Scope:** Because dedicated `Lab Technician` and `Pharmacist` roles are not in the 6-role list, this RBAC design assumes either:
-   - Lab orders are placed/reviewed by `Doctor` (with `Nurse` assisting sample status), and finalized lab results are entered by `Doctor` or `Nurse` (or an assigned clinical role), **and**
-   - Pharmacy dispensing/inventory is either out of v1 scope or limited to digital prescription viewing/printing until confirmed (`UCR-002` / `UCR-009`).
-3. **One Role Per User:** Assumes each user account is assigned a single role rather than multi-role arrays to enforce clean Separation of Duties.
-4. **Doctor Cross-Coverage Read Access:** Assumes a `Doctor` can read historical finalized encounters of a patient assigned to them (even if created during an earlier visit with another doctor in the facility) for continuity of care, while only editing encounters they authored.
+1. **Authoritative 6-Role Model:** MediCare HMS v1 operates strictly with `super_admin`, `doctor`, `receptionist`, `nurse`, `accountant`, and `patient`.
+2. **Nurse Lab Publishing Authorization:** `User.permissions.canPublishLabResults` defaults to `false`, is granted/revoked **only** by `super_admin` via `PATCH /api/v1/users/:id/permissions`, and is strictly enforced on the backend (`requireLabPublisher` / service check) with `AuditLog` tracking.
+3. **One Role Per User & Strict PHI Separation:** Each user holds one canonical role; `super_admin` remains strictly blocked from raw clinical PHI in v1 (aggregate metrics and non-PHI audit logs only).
+4. **Doctor Cross-Coverage Read Access:** A `Doctor` can read finalized historical encounters of patients assigned to them while only editing their own unfinalized drafts.
 
 ---
 
-## Unresolved Questions (For Stakeholder Confirmation)
+## Remaining Unresolved Questions
 
-1. **Lab Result Authoring (`UCR-009`):** Within the 6-role model (`Super Admin`, `Doctor`, `Receptionist`, `Nurse`, `Accountant`, `Patient`), which role is authorized to enter/publish diagnostic lab results (`Doctor`, `Nurse`, or is Lab Results module simplified/deferred)?
-2. **Receptionist vs. Accountant Billing Split:** Can `Receptionist` both generate visit invoices and record front-desk payments (`Cash`/`Card` simulation), while `Accountant` handles voids, refunds, adjustments, and financial reports—or should `Accountant` exclusively handle all billing/payments?
-3. **Super Admin Break-Glass Policy:** Should `Super Admin` remain strictly blocked from clinical PHI, or do you require a logged "break-glass" override capability?
-4. **Patient Registration Flow (`UCR-004`):** May patients self-register with default `patient` role, or are patient portal accounts created solely by `Receptionist` / `Super Admin`?
-5. **Doctor Cross-Patient Read Scope:** Should a `Doctor` be restricted strictly to patients with whom they have an appointment/encounter, or may any `Doctor` look up any patient in the hospital directory during emergencies?
+None — all RBAC and authorization rules are finalized and ready for implementation upon user approval.

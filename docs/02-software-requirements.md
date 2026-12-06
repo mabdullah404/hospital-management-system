@@ -2,11 +2,13 @@
 
 **Document ID:** `02-software-requirements.md`  
 **Project Name:** MediCare HMS (AI-Powered Hospital Management System)  
-**Version:** 1.0  
-**Status:** Draft — Pending Stakeholder Approval  
+**Version:** 1.2  
+**Status:** Reconciled — Updated per Stakeholder Final Implementation Decisions  
 **Date:** 2026-12-06  
 **Prepared By:** Senior Software Requirements Engineer  
 **Reference:** [01-project-brief.md](./01-project-brief.md)
+
+> **Revision Note (v1.2):** Finalized `User.permissions.canPublishLabResults` (default `false`, `super_admin`-controlled, backend-enforced), confirmed **Recharts** for Reports & AI Hospital Analytics visualizations, and standardized billing/pharmacy monetary storage on **integer minor units (`amountMinor` + `currencyCode`)** via configurable `HospitalSettings`—clearing all remaining open SRS questions. Builds on v1.1 (6-role model, `Medication`, Lab PDF/images, 5 AI features, `HospitalSettings`).
 
 ---
 
@@ -40,7 +42,7 @@
 | **FR-002** | HTTP-Only JWT Session Issuance | Upon successful authentication, the server shall generate a signed JSON Web Token (JWT) and transmit it exclusively in an `HttpOnly` cookie (never in localStorage or response body tokens). | High | Confirmed |
 | **FR-003** | User Logout | The system shall provide a logout endpoint and UI control that clears the authentication cookie and terminates the client session. | High | Confirmed |
 | **FR-004** | Authenticated Session Verification | The system shall expose a protected endpoint (e.g., current-user profile retrieval) that validates the HTTP-only JWT cookie and returns the authenticated user's safe profile and role. | High | Confirmed |
-| **FR-005** | Patient Self-Registration | The system may allow patients to self-register for portal access, subject to confirmation of whether onboarding is self-service or staff-only (see `UCR-004`). | Medium | Provisional |
+| **FR-005** | Patient Self-Registration & Staff Portal Provisioning | Visitors may self-register as `patient`, and Receptionists/Super Admins may optionally create a linked `patient` portal account (`createPortalAccount: true`) during patient registration. | Medium | Confirmed |
 
 ### 1.2 Role-Based Access Control (RBAC) & Staff Management
 
@@ -48,7 +50,7 @@
 | :--- | :--- | :--- | :--- | :--- |
 | **FR-006** | Role-Based Endpoint Authorization | The server shall enforce RBAC middleware on every protected API route, permitting access only to explicitly authorized user roles. | High | Confirmed |
 | **FR-007** | Role-Tailored Client Routing | The client application shall render navigation menus, dashboards, and routes tailored to the authenticated user's role and redirect unauthorized route access. | High | Confirmed |
-| **FR-008** | Staff Account Provisioning | Authorized Administrators shall be able to create, view, update, and assign roles to hospital staff accounts (e.g., Doctor, Nurse, Receptionist, Lab Technician, Pharmacist). | High | Provisional |
+| **FR-008** | Staff Account Provisioning | Authorized Super Admins shall be able to create, view, update, and assign one of the 6 canonical roles (`super_admin`, `doctor`, `receptionist`, `nurse`, `accountant`, `patient`) to user accounts. | High | Confirmed |
 | **FR-009** | Account Activation & Deactivation | Authorized Administrators shall be able to activate or deactivate user accounts without deleting historical clinical or audit records. | High | Confirmed |
 
 ### 1.3 Patient Registration & Electronic Medical Records (EMR)
@@ -77,55 +79,56 @@
 | :--- | :--- | :--- | :--- | :--- |
 | **FR-020** | Clinical Consultation Notes | Doctors shall be able to record structured clinical encounter notes (chief complaint, observations, assessment/diagnosis, follow-up instructions) linked to an appointment/patient. | High | Confirmed |
 | **FR-021** | Digital Prescription Creation | Doctors shall be able to create digital prescriptions linked to a clinical encounter, specifying medication name, dosage, frequency, duration, and instructions. | High | Confirmed |
-| **FR-022** | Encounter & Prescription Retrieval | Doctors, Nurses, Pharmacists (for prescriptions), and the owning Patient shall be able to view finalized encounter summaries and prescriptions according to role permissions. | High | Confirmed |
+| **FR-022** | Encounter & Prescription Retrieval | Doctors, Nurses (assigned care), and the owning Patient (`Finalized` only) shall be able to view encounter summaries and prescriptions according to role permissions. | High | Confirmed |
 
 ### 1.6 Laboratory & Diagnostics Coordination
 
 | ID | Title | Description | Priority | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **FR-023** | Lab Test Ordering | Doctors shall be able to order diagnostic/lab tests linked to a patient encounter, specifying test type, priority, and clinical notes. | High | Provisional |
-| **FR-024** | Lab Worklist & Status Tracking | Lab Technicians shall be able to view pending lab orders and update test status (e.g., `Ordered` → `Sample Collected` → `In Progress` → `Completed`). | High | Provisional |
-| **FR-025** | Lab Result Entry & Publication | Lab Technicians shall be able to enter structured diagnostic values/findings and remarks, marking the report ready for clinician and patient viewing. | High | Provisional |
+| **FR-023** | Lab Test Ordering | Doctors shall be able to order diagnostic/lab tests linked to a patient encounter or admission, specifying test type, priority, and clinical indication. | High | Confirmed |
+| **FR-024** | Lab Worklist & Status Tracking | Authorized clinical staff (`Doctor`, `Nurse`) shall be able to view lab orders and update sample/processing status (`Ordered` → `Sample_Collected` → `In_Progress` → `Published` / `Cancelled`). | High | Confirmed |
+| **FR-025** | Lab Result Entry, File Uploads & Publication | Doctors and explicitly authorized Nurses (`User.permissions.canPublishLabResults === true`, default `false`, granted/revoked only by `Super Admin` and enforced on the backend) shall be able to enter structured diagnostic results, attach secure PDF/image reports (`StoredFile`), and publish finalized reports with full audit logging. | High | Confirmed |
 
 ### 1.7 Pharmacy & Medication Fulfillment
 
 | ID | Title | Description | Priority | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **FR-026** | Pharmacy Prescription Queue | Pharmacists shall be able to view pending digital prescriptions issued by doctors. | Medium | Provisional |
-| **FR-027** | Medication Dispensing Status | Pharmacists shall be able to mark prescribed items as dispensed (or partially dispensed/out-of-stock) with timestamp and pharmacist reference. | Medium | Provisional |
-| **FR-028** | Medication Inventory Tracking | Pharmacists/Admins shall be able to maintain a basic medication catalog and stock quantities (subject to v1 scope confirmation in `UCR-002`). | Low | Provisional |
+| **FR-026** | Pharmacy Prescription Queue | Authorized clinical staff (`Nurse`, `Doctor`) shall be able to view finalized digital prescriptions awaiting medication dispensing. | Medium | Confirmed |
+| **FR-027** | Medication Dispensing Status | Authorized `Nurse` and `Doctor` users shall be able to mark prescribed items as dispensed (or partially dispensed) and atomically decrement `Medication` stock with audit logging. | Medium | Confirmed |
+| **FR-028** | Medication Inventory Tracking | `Super Admin` (catalog/stock setup), `Nurse` (stock adjustments), `Doctor` (read), and `Accountant` (pricing read/update) shall manage the `Medication` catalog and reorder alerts within the 6-role model. | Medium | Confirmed |
 
 ### 1.8 Billing & Invoicing
 
 | ID | Title | Description | Priority | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **FR-029** | Invoice Generation | Receptionists/Admins shall be able to generate itemized invoices for consultations, diagnostic tests, and/or medications using development pricing data. | High | Provisional |
-| **FR-030** | Simulated Payment Recording | Receptionists/Admins shall be able to record simulated payment statuses (`Unpaid`, `Partially Paid`, `Paid`, `Void`) for development/testing workflows without live payment processing. | High | Confirmed |
-| **FR-031** | Invoice Viewing | Patients and authorized staff shall be able to view itemized invoices and payment status history for the relevant patient. | High | Provisional |
+| **FR-029** | Invoice Generation | `Receptionist` (`Issued_Unpaid` at checkout) and `Accountant` (`Draft` or `Issued_Unpaid`) shall generate itemized invoices using configurable `HospitalSettings` currency/minor-unit/tax rules and integer minor-unit `ServiceCatalog` prices (`amountMinor` + `currencyCode`). | High | Confirmed |
+| **FR-030** | Simulated Payment Recording | `Receptionist` (payments) and `Accountant` (payments, partial payments, refunds, voids, adjustments) shall record simulated payment lifecycles using integer minor-unit calculations (`amountMinor`) to prevent floating-point errors. | High | Confirmed |
+| **FR-031** | Invoice Viewing | `Accountant`, `Receptionist`, and the owning `Patient` (non-`Draft` own only) shall view itemized invoices and payment transaction history with clinical PHI masked. | High | Confirmed |
 
 ### 1.9 Inpatient / Ward & Bed Management
 
 | ID | Title | Description | Priority | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **FR-032** | Ward & Bed Allocation | Authorized clinical/admin staff shall be able to view bed availability and record patient admission, bed assignment, and discharge (subject to v1 scope confirmation in `UCR-002`). | Low | Provisional |
+| **FR-032** | Ward, Bed & Admission Lifecycle | Authorized staff (`Doctor` orders/discharge summary, `Receptionist`/`Nurse` bed assignment & transfer, `Nurse` ward checklist, `Accountant` billing clearance) shall manage inpatient stays using configurable bed-cleaning and partial-payment discharge rules. | Medium | Confirmed |
 
 ### 1.10 AI-Powered Assistance (Google Gemini API)
 
 | ID | Title | Description | Priority | Status |
 | :--- | :--- | :--- | :--- | :--- |
 | **FR-033** | Server-Side Gemini Gateway | All AI requests to the Google Gemini API shall be initiated exclusively from dedicated backend Express services using server-side environment credentials. | High | Confirmed |
-| **FR-034** | Human-in-the-Loop AI Guardrails | Every AI-generated output displayed in the UI shall include a clear assistive disclaimer indicating it is not an autonomous medical diagnosis or prescription. | High | Confirmed |
-| **FR-035** | Clinical Note Summarization | Authorized Doctors/Nurses shall be able to request a concise AI summary of a patient's historical encounters/notes via Gemini (subject to `UCR-003`). | Medium | Provisional |
-| **FR-036** | Patient-Friendly Report Explanation | Authorized Patients/Doctors shall be able to request plain-language explanations of lab results or prescription instructions via Gemini (subject to `UCR-003`). | Medium | Provisional |
-| **FR-037** | Symptom Intake Pre-Screening | Patients/Receptionists may use an AI-assisted intake questionnaire to organize reported symptoms prior to a doctor visit without diagnosing conditions (subject to `UCR-003`). | Medium | Provisional |
-| **FR-038** | AI Failure Graceful Fallback | If the Google Gemini API is unavailable, rate-limited, or times out, the server shall return a controlled error response and core HMS workflows shall continue unaffected. | High | Confirmed |
+| **FR-034** | Human-in-the-Loop AI Guardrails | Every AI-generated output displayed in the UI shall include a clear assistive disclaimer, and clinical AI outputs shall require doctor review before clinical action. | High | Confirmed |
+| **FR-035** | Medical Report Summarizer & Doctor Notes Summarizer | Authorized `Doctor` users (and `Nurse` read-only where clinical context requires) shall generate structured AI summaries of published lab/medical reports and historical encounter notes via Gemini with PII stripped. | Medium | Confirmed |
+| **FR-036** | Prescription Explanation | Authorized `Patient` (own finalized prescriptions) and `Doctor` users shall request plain-language explanations of prescription medications via Gemini. | Medium | Confirmed |
+| **FR-037** | AI Appointment Assistant | Authorized `Patient` and `Receptionist` users shall use an AI-assisted appointment & symptom intake helper to structure visit reasons and suggest relevant departments without diagnosing. | Medium | Confirmed |
+| **FR-038** | AI Hospital Analytics & Graceful Fallback | `Super Admin` and `Accountant` shall invoke AI Hospital Analytics strictly on aggregated, non-identifiable operational/financial metrics paired with **Recharts** visualizations. If Gemini fails or times out, the server returns `503` without affecting core HMS workflows. | High | Confirmed |
 
-### 1.11 Administration & Operational Dashboard
+### 1.11 Administration, Configuration & Operational Dashboard
 
 | ID | Title | Description | Priority | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **FR-039** | Role-Based Dashboards | Each user role shall see a summary dashboard displaying relevant metrics/tasks (e.g., Doctor's daily appointments, Admin's operational counts, Lab pending queue). | High | Confirmed |
-| **FR-040** | Department & Service Catalog | Administrators shall be able to manage hospital departments, doctor specializations, and standard service/test catalog entries. | Medium | Provisional |
+| **FR-039** | Role-Based Dashboards | Each of the 6 roles shall see a role-scoped summary dashboard displaying relevant metrics/tasks. | High | Confirmed |
+| **FR-040** | Department, Doctor & Service Catalog | `Super Admin` shall manage departments, doctor profiles/schedules (`departmentId` required), and standard service catalog entries (with `Accountant` pricing alignment). | High | Confirmed |
+| **FR-041** | Configurable Hospital Settings | `Super Admin` (and `Accountant` for currency/tax/billing rules) shall configure `HospitalSettings` (ISO `currencyCode`, `currencySymbol`, `minorUnitDigits`, `defaultTaxRatePercent`, bed cleaning toggle, partial-payment discharge policy) instead of hardcoding values. | High | Confirmed |
 
 ---
 
@@ -176,14 +179,13 @@
 
 | ID | User Persona | User Requirement |
 | :--- | :--- | :--- |
-| **UR-001** | **Hospital Administrator** | As an Administrator, I need to manage staff accounts, roles, and departments, and view high-level operational metrics so that hospital operations remain organized and properly governed. |
-| **UR-002** | **Doctor / Physician** | As a Doctor, I need to view my scheduled patients, review consolidated medical histories and lab results, record consultation notes and prescriptions, and optionally summarize patient histories with AI so I can deliver timely care. |
-| **UR-003** | **Nurse** | As a Nurse, I need to record patient vitals, review doctor orders/notes, and update patient care status so clinical handoffs are accurate and timely. *(Pending `UCR-001` confirmation)* |
-| **UR-004** | **Receptionist** | As a Receptionist, I need to register patients, book/manage appointments without double-booking, check patients in, and generate/manage invoices so front-desk flow is fast and error-free. |
-| **UR-005** | **Lab Technician** | As a Lab Technician, I need to view ordered lab tests, update processing statuses, and publish diagnostic results so doctors and patients receive timely reports. *(Pending `UCR-002` confirmation)* |
-| **UR-006** | **Pharmacist** | As a Pharmacist, I need to view digital prescriptions and record medication fulfillment status so patients receive accurate medications. *(Pending `UCR-002` confirmation)* |
-| **UR-007** | **Patient** | As a Patient, I need to view my appointments, prescriptions, lab reports, and invoices (and access approved AI assistance such as plain-language explanations or intake support) without seeing anyone else's information. |
-| **UR-008** | **Unauthenticated Visitor** | As an Unauthenticated Visitor, I need a clear login interface (and registration if enabled) and must be prevented from accessing any protected clinical or administrative data. |
+| **UR-001** | **Super Admin (`super_admin`)** | As a Super Admin, I need to manage staff accounts, the 6 canonical roles, departments, catalogs, configurable hospital settings, audit logs, and aggregated AI Hospital Analytics without accessing clinical PHI. |
+| **UR-002** | **Doctor (`doctor`)** | As a Doctor, I need to view my scheduled patients, review EMR histories and labs, record encounters and prescriptions, publish lab results, and invoke AI Report/Notes Summarizers and Prescription Explanations. |
+| **UR-003** | **Nurse (`nurse`)** | As a Nurse, I need to record triage/ward vitals, update lab sample statuses, publish lab results when authorized, dispense medications from the pharmacy queue, and complete inpatient care/discharge checklists. |
+| **UR-004** | **Receptionist (`receptionist`)** | As a Receptionist, I need to register patients (with optional `createPortalAccount`), book conflict-free appointments, use the AI Appointment Assistant, assign beds, and handle front-desk checkout billing. |
+| **UR-005** | **Accountant (`accountant`)** | As an Accountant, I need to reconcile invoices, process simulated payments/refunds/voids, clear inpatient discharge billing, configure tax/currency rules, and view financial reports and aggregated AI Hospital Analytics—without seeing clinical PHI. |
+| **UR-006** | **Patient (`patient`)** | As a Patient, I need to book/manage my appointments, use the AI Appointment Assistant, view my finalized prescriptions/published labs/PDF attachments/invoices, and request AI Prescription Explanations—strictly isolated to my own records. |
+| **UR-007** | **Unauthenticated Visitor** | As an Unauthenticated Visitor, I need a public landing/directory/login/registration interface and must be blocked from all protected data. |
 
 ---
 
@@ -196,11 +198,11 @@
 | **SF-003** | **Smart Appointment & Queue Management** | Doctor availability lookup, conflict-free booking, rescheduling/cancellation, and visit status workflow. | `FR-015` – `FR-019` |
 | **SF-004** | **Clinical Encounters & E-Prescriptions** | Structured consultation documentation and digital prescriptions linked to visits. | `FR-020` – `FR-022` |
 | **SF-005** | **Diagnostics & Lab Workflow** | Test ordering, lab worklist management, status progression, and result publication. | `FR-023` – `FR-025` |
-| **SF-006** | **Pharmacy Fulfillment** *(Provisional)* | Prescription fulfillment queue, dispensing tracking, and basic inventory status. | `FR-026` – `FR-028` |
-| **SF-007** | **Billing & Simulated Payments** | Itemized invoice generation and payment status tracking using dev dummy data. | `FR-029` – `FR-031` |
-| **SF-008** | **Ward & Bed Management** *(Provisional)* | Inpatient admissions, bed assignment, and discharge tracking. | `FR-032` |
-| **SF-009** | **Gemini AI Clinical & Patient Assistant** | Server-side Gemini integration with human-in-the-loop disclaimers and graceful fallback. | `FR-033` – `FR-038` |
-| **SF-010** | **Role Dashboards & Facility Configuration** | Role-specific workspace views and department/catalog setup. | `FR-039` – `FR-040` |
+| **SF-006** | **Pharmacy & Medication Inventory** | `Medication` catalog, stock adjustments, and prescription dispense fulfillment within the 6-role model. | `FR-026` – `FR-028` |
+| **SF-007** | **Billing & Simulated Payments** | Configurable currency/tax invoice generation and simulated payment/refund/void lifecycle. | `FR-029` – `FR-031` |
+| **SF-008** | **Ward, Bed & Admission Management** | Inpatient admissions, atomic bed assignment/transfers, configurable cleaning & discharge clearance. | `FR-032` |
+| **SF-009** | **Gemini AI Suite (5 Features)** | Medical Report Summarizer, AI Appointment Assistant, Doctor Notes Summarizer, AI Hospital Analytics (non-identifiable), Prescription Explanation. | `FR-033` – `FR-038` |
+| **SF-010** | **Role Dashboards & Hospital Config** | Role-specific workspace views, department/catalog setup, and configurable `HospitalSettings`. | `FR-039` – `FR-041` |
 
 ---
 
@@ -213,7 +215,7 @@
 | **DR-003** | **Appointment Entity** | Store references to Patient and Doctor, scheduled start/end date-time, department, visit reason, status enum, and cancellation/update metadata. |
 | **DR-004** | **Clinical Encounter & Vitals Entity** | Store references to Appointment, Patient, and Doctor, vital signs snapshot, chief complaint, clinical notes, diagnosis/assessment, and timestamps. |
 | **DR-005** | **Prescription Entity** | Store references to Encounter, Patient, and Doctor, medication line items (name, dosage, frequency, duration, instructions), and fulfillment status (`Pending`, `Dispensed`, `Cancelled`). |
-| **DR-006** | **Lab Order & Result Entity** | Store references to Encounter, Patient, ordering Doctor, and assigned Lab Technician, test name/code, status enum, structured findings/values, normal ranges/remarks, and completion timestamp. |
+| **DR-006** | **Lab Order & Result Entity** | Store references to Encounter, Patient, ordering Doctor, sample-collecting Nurse, and publishing Doctor/authorized Nurse, test name/code, status enum, structured findings/values, PDF/image `StoredFile` attachment refs, and audit timestamps. |
 | **DR-007** | **Invoice / Billing Entity** | Store unique invoice number, Patient reference, optional Appointment/Encounter reference, itemized line items (description, quantity, unit price, subtotal), total amount, payment status enum, and payment timestamps. |
 | **DR-008** | **Data Hygiene & Projection Rules** | Password hashes and internal tokens shall never be returned in API responses (excluded at Mongoose query/schema transform level). Development databases shall be populated exclusively via reproducible dummy seed scripts. |
 
@@ -265,37 +267,33 @@
 
 ---
 
-## Unclear Requirements (Identified Separately)
+## Resolution Status of Formerly Unclear Requirements
 
-The following requirements cannot be finalized without stakeholder input and must be resolved before database schema and API contract lock-in:
+All major scope ambiguities (`UCR-001`–`UCR-008`) have been resolved by Stakeholder Final Decisions 1–10:
 
-| ID | Topic | Unclear Aspect | Impacted Requirements |
-| :--- | :--- | :--- | :--- |
-| **UCR-001** | **Exact User Roles for v1** | Which roles from the candidate list (Super Admin, Hospital Admin, Doctor, Nurse, Receptionist, Lab Technician, Pharmacist, Patient) are mandatory in v1, and whether Nurse / Super Admin have distinct permissions from Doctor / Hospital Admin. | `FR-006`–`FR-009`, `FR-013`, `UR-001`, `UR-003` |
-| **UCR-002** | **v1 Module Scope Boundaries** | Whether **Pharmacy Inventory (`FR-028`)** and **Inpatient / Ward & Bed Management (`FR-032`)** are required in v1, or deferred to v2 so v1 focuses on Outpatient EMR, Appointments, Lab/Diagnostics, Prescriptions, and Billing. | `FR-026`–`FR-028`, `FR-032`, `SF-006`, `SF-008` |
-| **UCR-003** | **Exact Google Gemini AI Use Cases** | Which specific AI features must be built in v1 (e.g., Clinical Note Summarizer, Patient Lab/Prescription Explainer, Symptom Intake Pre-Screening, Admin Analytics Insights) and which roles may invoke each. | `FR-035`–`FR-037`, `SF-009` |
-| **UCR-004** | **Patient Onboarding & Registration** | Whether patients self-register online (`FR-005`), are registered solely by Receptionists/Admins with generated/invited credentials, or both. | `FR-005`, `FR-010`, `FR-014` |
-| **UCR-005** | **Facility Topology & Scheduling Rules** | Whether the system models a single hospital/clinic or multiple branches, plus appointment slot rules (fixed slot durations vs. variable, walk-in queue handling, cancellation cutoff policies). | `FR-015`–`FR-019`, `FR-040` |
-| **UCR-006** | **AI Data Privacy & Audit Retention** | Whether patient identifiers must always be stripped/anonymized before Gemini API calls (`SR-010`), and whether AI prompts/responses and clinical edits require a persisted audit log collection. | `SR-010`, `DR-*` |
-| **UCR-007** | **Numeric SLAs, Password & Session Policy** | Exact targets for API latency (`PR-001`), JWT cookie lifetime / refresh token requirement, password complexity rules, and concurrent user scale expectations. | `PR-001`–`PR-005`, `SR-002`, `SR-003` |
-| **UCR-008** | **File Uploads for Lab Reports** | Whether Lab Technicians only enter structured text/numeric results (`FR-025`) or also upload PDF/image diagnostic reports (and if so, storage strategy: local dev disk vs. object storage). | `FR-025`, `DR-006` |
+| ID | Topic | Final Stakeholder Resolution |
+| :--- | :--- | :--- |
+| **UCR-001** | **Exact User Roles for v1** | **Resolved:** Locked to the 6 canonical roles: `super_admin`, `doctor`, `receptionist`, `nurse`, `accountant`, `patient`. No additional roles. |
+| **UCR-002** | **v1 Module Scope Boundaries** | **Resolved:** Full 12-module v1 scope confirmed, including Pharmacy (`Medication` collection) and Inpatient Bed & Admission Management. |
+| **UCR-003** | **Exact Google Gemini AI Use Cases** | **Resolved:** All 5 AI features confirmed (Medical Report Summarizer, AI Appointment Assistant, Doctor Notes Summarizer, AI Hospital Analytics for `super_admin`/`accountant` using aggregated non-identifiable data, Prescription Explanation). |
+| **UCR-004** | **Patient Onboarding & Registration** | **Resolved:** Both public patient self-registration (`/auth/register`) and Receptionist optional `createPortalAccount` during patient registration are supported. |
+| **UCR-005** | **Facility Topology & Configurable Rules** | **Resolved:** Single-facility v1 with configurable `HospitalSettings` for currency, tax, bed cleaning workflow, and partial-payment discharge allowance. |
+| **UCR-006** | **AI Data Privacy & Audit Retention** | **Resolved:** Direct PII stripped before Gemini calls; AI Hospital Analytics uses aggregated non-identifiable metrics only; append-only `AuditLog` tracks AI, lab publication, role, and billing events. |
+| **UCR-007** | **Session & Validation Policy** | **Resolved:** Single `HttpOnly` JWT cookie + `tokenVersion` DB revocation (`8h` default configurable via `JWT_EXPIRES_IN`) implemented and verified. |
+| **UCR-008** | **File Uploads for Lab Reports** | **Resolved:** PDF and image (`PNG`/`JPEG`) lab report uploads supported in v1 via secure private file storage (`StoredFile`) and RBAC-gated downloads. |
+| **UCR-009** | **Lab Result Publication Actor** | **Resolved:** Both `Doctor` and authorized `Nurse` users may enter and publish Lab Results with full audit logging. |
 
 ---
 
 ## Assumptions
 
-1. **Carry-Forward from Project Brief:** All assumptions documented in `docs/01-project-brief.md` remain active (single-facility v1 baseline, human-in-the-loop AI, local dev MongoDB + synthetic seed data).
-2. **Session Strategy:** Initial design assumes a standard single HTTP-only JWT cookie session; whether a dual access/refresh token cookie pair is needed depends on `UCR-007`.
-3. **Simulated Billing Currency & Tax:** Billing workflows will use configurable currency/tax defaults with dummy service fees for development and verification.
-4. **No External Email/SMS Gateway Required in Dev:** Appointment confirmations or account notifications are assumed to be in-app or logged in development unless an external email provider is explicitly requested later.
+1. **Carry-Forward Baseline:** Single-facility v1 deployment, human-in-the-loop AI requiring doctor review for clinical outputs, and synthetic development seed data.
+2. **Configurable Operational & Monetary Rules:** Monetary values are stored as integer minor units (`amountMinor` / `*Minor` paired with `currencyCode`, zero floats) and formatted using currency-specific `minorUnitDigits`, `currencySymbol`, `defaultTaxRatePercent`, bed-cleaning toggle, and partial-payment discharge rules persisted in `HospitalSettings`.
+3. **Nurse Lab Publishing Authorization:** `User.permissions.canPublishLabResults` defaults to `false`, can only be granted or revoked by `super_admin`, and is enforced on the backend alongside mandatory `AuditLog` entries.
+4. **Analytics Charting Standard:** Reports and AI Hospital Analytics visualizations use **Recharts**.
 
 ---
 
-## Unresolved Questions (Summary for Approval Gate)
+## Remaining Unresolved Questions
 
-Before moving to **System Architecture & Database/API Design**, please confirm:
-1. Which exact roles (`UCR-001`) and modules (`UCR-002` — especially Pharmacy Inventory and Inpatient/Bed Management) belong in **v1**?
-2. Which specific **Google Gemini AI features** (`UCR-003`) should be designed and built?
-3. How should **Patient accounts** be created (`UCR-004`: self-registration vs. staff-created)?
-4. Should **Lab Results** support structured data only or also PDF/image file uploads (`UCR-008`)?
-5. Do you approve the baseline **Security (`SR-001`–`SR-010`)** and **Performance (`PR-001`–`PR-005`)** requirements, or would you like specific adjustments (e.g., refresh tokens, audit logging, specific latency targets)?
+None — all software requirements are finalized and ready for implementation upon user approval.

@@ -2,12 +2,14 @@
 
 **Document ID:** `07-api-documentation.md`  
 **Project Name:** MediCare HMS (AI-Powered Hospital Management System)  
-**Version:** 1.0  
-**Status:** Draft — Pending Stakeholder Approval  
+**Version:** 1.2  
+**Status:** Reconciled — Updated per Stakeholder Final Implementation Decisions  
 **Date:** 2026-12-06  
 **Prepared By:** Senior Backend API Architect  
 **OpenAPI Draft:** [openapi.yaml](./openapi.yaml)  
 **References:** [03-roles-permissions.md](./03-roles-permissions.md), [04-user-journeys-use-cases.md](./04-user-journeys-use-cases.md), [05-system-architecture.md](./05-system-architecture.md), [06-database-design.md](./06-database-design.md)
+
+> **Revision Note (v1.2):** Added `PATCH /api/v1/users/:id/permissions` (`super_admin`-only control for `User.permissions.canPublishLabResults`, default `false`, backend-enforced on Lab publishing/attachments), converted all Pharmacy, Service Catalog, Invoice, and Payment monetary payloads/responses to **integer minor units (`amountMinor` / `*Minor` + `currencyCode` + `HospitalSettings.minorUnitDigits`)**, and confirmed `Recharts`-compatible aggregate structures on Reports & AI Hospital Analytics.
 
 ---
 
@@ -141,7 +143,7 @@
 - **Required Role:** All authenticated roles
 - **Request Body:** `{ "fullName?": "string", "phone?": "string" }`
 - **Response Format:** `200 OK` with updated safe user profile.
-- **Validation:** Strict allowlist (`fullName`, `phone` only); any `role`, `isActive`, or `tokenVersion` fields are rejected (`400`) or stripped.
+- **Validation:** Strict allowlist (`fullName`, `phone` only); any `role`, `isActive`, `permissions`, or `tokenVersion` fields are rejected (`400`) or stripped.
 - **Error Responses:** `400`, `401`.
 
 ### 2.5 Assign / Change User Role
@@ -150,7 +152,7 @@
 - **Authentication:** Required
 - **Required Role:** `super_admin`
 - **Request Body:** `{ "role": "super_admin|doctor|receptionist|nurse|accountant|patient" }`
-- **Response Format:** `200 OK` with updated user; increments `tokenVersion` and writes `USER_ROLE_CHANGED` audit log.
+- **Response Format:** `200 OK` with updated user; increments `tokenVersion`, resets incompatible role permissions (e.g., `canPublishLabResults: false` when leaving `nurse`), and writes `USER_ROLE_CHANGED` audit log.
 - **Validation:** Valid ObjectId; valid role enum; cannot demote last active `super_admin`.
 - **Error Responses:** `400`, `401`, `403`, `404`, `409` (last active `super_admin`).
 
@@ -163,6 +165,16 @@
 - **Response Format:** `200 OK` with updated user status; increments `tokenVersion` on deactivation and logs `USER_STATUS_CHANGED`.
 - **Validation:** Valid ObjectId; `isActive` boolean; cannot deactivate sole remaining active `super_admin`.
 - **Error Responses:** `400`, `401`, `403`, `404`, `409`.
+
+### 2.7 Grant / Revoke User Granular Permissions
+- **HTTP Method:** `PATCH`
+- **URL:** `/api/v1/users/:id/permissions`
+- **Authentication:** Required
+- **Required Role:** `super_admin` (all other roles rejected with `403 Forbidden`)
+- **Request Body:** `{ "canPublishLabResults": "boolean" }`
+- **Response Format:** `200 OK` returning updated user (`permissions.canPublishLabResults`); writes `USER_PERMISSION_CHANGED` `AuditLog` with actor, target, and previous/new boolean state.
+- **Validation:** Valid ObjectId; `canPublishLabResults` strict boolean; allowed only when target user has `role === 'nurse'` (`400 Bad Request` otherwise); cannot be modified via `/users/me`.
+- **Error Responses:** `400`, `401`, `403`, `404`.
 
 ---
 
@@ -183,10 +195,10 @@
 - **URL:** `/api/v1/patients`
 - **Authentication:** Required
 - **Required Role:** `receptionist`, `super_admin`
-- **Request Body:** `{ "firstName": "string", "lastName": "string", "dateOfBirth": "ISO Date", "gender": "enum", "phone": "string", "email?": "string", "bloodGroup?": "enum", "address?": {}, "emergencyContact?": {}, "createPortalAccount?": "boolean" }`
-- **Response Format:** `201 Created` returning patient with server-generated `mrn`.
-- **Validation:** Required demographics; DOB `<= today`; unique email if portal account created.
-- **Error Responses:** `400`, `401`, `403`, `409`.
+- **Request Body:** `{ "firstName": "string", "lastName": "string", "dateOfBirth": "ISO Date", "gender": "enum", "phone": "string", "email?": "string", "bloodGroup?": "enum", "address?": {}, "emergencyContact?": {}, "createPortalAccount?": "boolean", "portalPassword?": "string (required if createPortalAccount=true)" }`
+- **Response Format:** `201 Created` returning patient with server-generated `mrn` (and `portalUserId` if `createPortalAccount: true` created a linked `patient` User).
+- **Validation:** Required demographics; DOB `<= today`; when `createPortalAccount: true`, `email` and strong `portalPassword` are required and `User.role` is hardcoded to `patient`.
+- **Error Responses:** `400`, `401`, `403`, `409` (duplicate portal email).
 
 ### 3.3 Get / Update Own Patient Profile
 - **HTTP Method:** `GET` and `PATCH`
@@ -533,21 +545,41 @@
 - **Validation:** Valid state transitions; `Cancelled` allowed only before `Published`.
 - **Error Responses:** `400`, `401`, `403`, `404`, `409`.
 
-### 9.5 Enter & Publish Lab Results *(Actor provisional per `UCR-009`)*
+### 9.5 Enter & Publish Lab Results
 - **HTTP Method:** `PATCH`
 - **URL:** `/api/v1/labs/:id/results`
 - **Authentication:** Required
-- **Required Role:** `doctor` *(provisional within 6-role model)*
+- **Required Role:** `doctor`, `nurse` (`req.user.permissions?.canPublishLabResults === true`, default `false`)
 - **Request Body:** `{ "results": [{ "parameter", "value", "unit?", "referenceRange?", "flag": "Normal|High|Low|Critical" }], "interpretation?": "string", "publish": "boolean" }`
-- **Response Format:** `200 OK` returning updated/published lab order.
-- **Validation:** At least 1 result parameter when publishing; immutable once `Published` (`409`).
+- **Response Format:** `200 OK` returning updated/published lab order (`publishedBy`, `publishedAt`). Emits mandatory `LAB_RESULT_PUBLISHED` audit log when `publish: true`.
+- **Validation:** At least 1 result parameter or attachment when publishing; immutable once `Published` (`409`); any `nurse` with `canPublishLabResults !== true` is rejected on backend with `403 Forbidden`.
 - **Error Responses:** `400`, `401`, `403`, `404`, `409`.
+
+### 9.6 Upload Lab Report PDF / Image Attachment
+- **HTTP Method:** `POST`
+- **URL:** `/api/v1/labs/:id/attachments`
+- **Authentication:** Required
+- **Required Role:** `doctor`, `nurse` (`req.user.permissions?.canPublishLabResults === true`, default `false`)
+- **Request Body:** `multipart/form-data` (`file`: PDF, PNG, or JPEG, max `5 MB`)
+- **Response Format:** `201 Created` returning `StoredFile` metadata and updated `LabOrder.attachmentFileIds[]`.
+- **Validation:** MIME + magic-byte check (`application/pdf`, `image/png`, `image/jpeg`), `<= 5 MB`, blocked if lab order is `Cancelled` (`409`).
+- **Error Responses:** `400`, `401`, `403`, `404`, `409`.
+
+### 9.7 Download Lab Attachment Proxy (`/api/v1/files/:fileId`)
+- **HTTP Method:** `GET`
+- **URL:** `/api/v1/files/:fileId`
+- **Authentication:** Required
+- **Required Role:** `doctor`, `nurse`, `patient` (own `Published` lab order only)
+- **Request Body:** None
+- **Response Format:** `200 OK` binary file stream with `Content-Disposition: attachment` and `X-Content-Type-Options: nosniff`.
+- **Validation:** ObjectId + parent `LabOrder` ownership check; emits `FILE_DOWNLOADED` audit log.
+- **Error Responses:** `400`, `401`, `403`, `404`.
 
 ---
 
-## 10. Pharmacy APIs (`/api/v1/pharmacy`) *(Provisional — Mapped to 6-Role Model)*
+## 10. Pharmacy APIs (`/api/v1/pharmacy`) *(Confirmed 6-Role Mapping)*
 
-> **Scope Note:** Pending confirmation of `UCR-002` and whether a dedicated `Pharmacist` role is added later, pharmacy inventory & dispensing endpoints are mapped to `super_admin`, `doctor`, and `nurse` under least-privilege rules.
+> **Role Mapping:** Operated strictly within the 6 canonical roles (`super_admin` catalog management, `accountant` unit pricing, `nurse` stock adjustments & dispensing, `doctor` read & dispensing).
 
 ### 10.1 List Medications & Stock
 - **HTTP Method:** `GET`
@@ -555,19 +587,18 @@
 - **Authentication:** Required
 - **Required Role:** `super_admin`, `doctor`, `nurse`, `accountant`
 - **Request Body:** None
-- **Response Format:** `200 OK` paginated medication catalog with `sku`, `name`, `form`, `strength`, `stockQuantity`, `reorderLevel`, `unitPrice`.
+- **Response Format:** `200 OK` paginated `Medication` catalog with `sku`, `name`, `genericName`, `form`, `strength`, `stockQuantity`, `reorderLevel`, `unitPrice: { amountMinor, currencyCode }`.
 - **Validation:** Pagination bounds.
 - **Error Responses:** `400`, `401`, `403`.
 
-### 10.2 Add Medication Catalog Item
-- **HTTP Method:** `POST`
-- **URL:** `/api/v1/pharmacy/medications`
+### 10.2 Add / Update Medication Catalog Item
+- **HTTP Method:** `POST` (`/api/v1/pharmacy/medications`) and `PATCH` (`/api/v1/pharmacy/medications/:id`)
 - **Authentication:** Required
-- **Required Role:** `super_admin`
-- **Request Body:** `{ "sku": "string", "name": "string", "form": "Tablet|Capsule|Syrup|Injection|Other", "strength": "string", "stockQuantity": "number >= 0", "reorderLevel": "number >= 0", "unitPrice": "number >= 0" }`
-- **Response Format:** `201 Created` returning medication record.
-- **Validation:** Unique `sku`; non-negative stock and price.
-- **Error Responses:** `400`, `401`, `403`, `409`.
+- **Required Role:** `super_admin` (all catalog fields), `accountant` (`unitPrice` only)
+- **Request Body:** `{ "sku": "string", "name": "string", "genericName?": "string", "form": "Tablet|Capsule|Syrup|Injection|Ointment|Drops|Other", "strength": "string", "stockQuantity": "integer >= 0", "reorderLevel": "integer >= 0", "unitPrice": { "amountMinor": "integer >= 0", "currencyCode": "3-letter ISO" }, "isActive?": "boolean" }`
+- **Response Format:** `201 Created` / `200 OK` returning `Medication` record.
+- **Validation:** Unique `sku`; non-negative integers for `stockQuantity` and `unitPrice.amountMinor` (`Number.isInteger`; floats rejected with `400`); `unitPrice.currencyCode` matches `HospitalSettings.currencyCode`; `accountant` restricted to `unitPrice` updates (`403` on other fields).
+- **Error Responses:** `400`, `401`, `403`, `404`, `409`.
 
 ### 10.3 Adjust Medication Stock
 - **HTTP Method:** `PATCH`
@@ -575,13 +606,13 @@
 - **Authentication:** Required
 - **Required Role:** `super_admin`, `nurse`
 - **Request Body:** `{ "delta": "integer (positive or negative)", "reason": "string" }`
-- **Response Format:** `200 OK` returning updated stock quantity.
+- **Response Format:** `200 OK` returning updated `stockQuantity` and audit entry.
 - **Validation:** Resulting `stockQuantity` must remain `>= 0`; mandatory reason logged.
 - **Error Responses:** `400`, `401`, `403`, `404`, `409` (insufficient stock).
 
 ### 10.4 Pharmacy Dispense Queue
 - **HTTP Method:** `GET`
-- **URL:** `/api/v1/pharmacy/dispense-queue?status=Pending&page=1&limit=20`
+- **URL:** `/api/v1/pharmacy/dispense-queue?dispenseStatus=Pending&page=1&limit=20`
 - **Authentication:** Required
 - **Required Role:** `nurse`, `doctor`
 - **Request Body:** None
@@ -594,8 +625,8 @@
 - **URL:** `/api/v1/pharmacy/prescriptions/:id/dispense`
 - **Authentication:** Required
 - **Required Role:** `nurse`, `doctor`
-- **Request Body:** `{ "items": [{ "medicationId?": "ObjectId", "medicationName": "string", "quantityDispensed": "number >= 1" }], "notes?": "string" }`
-- **Response Format:** `200 OK` updating fulfillment status (`Dispensed` / `Partially_Dispensed`) and decrementing linked catalog stock atomically.
+- **Request Body:** `{ "items": [{ "medicationId": "ObjectId", "quantityDispensed": "integer >= 1" }], "notes?": "string" }`
+- **Response Format:** `200 OK` updating `dispenseStatus` (`Dispensed` / `Partially_Dispensed`), `dispensedBy`, `dispensedAt`, and atomically decrementing `Medication.stockQuantity`.
 - **Validation:** Prescription must be `Finalized`; atomic stock check `stockQuantity >= quantityDispensed`.
 - **Error Responses:** `400`, `401`, `403`, `404`, `409`.
 
@@ -603,9 +634,11 @@
 
 ## 11. Billing & Payment APIs (`/api/v1/services`, `/api/v1/invoices`)
 
+> **Integer Minor-Unit Money Contract:** All billing endpoints reject floating-point money inputs (`400 Bad Request`). Monetary payloads and responses carry integer minor units (`amountMinor` / `*Minor`) plus `currencyCode` and `minorUnitDigits` from `HospitalSettings`.
+
 ### 11.1 Service Fee Catalog Endpoints
-- `GET /api/v1/services?category=&isActive=true` — **Auth:** Required | **Roles:** `super_admin`, `accountant`, `receptionist`, `doctor`, `nurse` | **Returns:** Standard billable codes and unit prices.
-- `POST /api/v1/services` — **Auth:** Required | **Roles:** `super_admin`, `accountant` | **Body:** `{ "code", "name", "category", "unitPrice", "taxRatePercent?" }` | **Returns:** `201 Created`.
+- `GET /api/v1/services?category=&isActive=true` — **Auth:** Required | **Roles:** `super_admin`, `accountant`, `receptionist`, `doctor`, `nurse` | **Returns:** Standard billable codes and `unitPrice: { amountMinor, currencyCode }`.
+- `POST /api/v1/services` — **Auth:** Required | **Roles:** `super_admin`, `accountant` | **Body:** `{ "code", "name", "category", "unitPrice": { "amountMinor": "integer >= 0", "currencyCode": "USD|..." }, "taxRatePercent?" }` | **Returns:** `201 Created`.
 
 ### 11.2 List Invoices
 - **HTTP Method:** `GET`
@@ -613,7 +646,7 @@
 - **Authentication:** Required
 - **Required Role:** `accountant`, `receptionist`, `patient` (own only)
 - **Request Body:** None
-- **Response Format:** `200 OK` paginated invoices (non-PHI billing descriptions only; `Draft` hidden from `patient`).
+- **Response Format:** `200 OK` paginated invoices (`currencyCode`, `minorUnitDigits`, `subtotalMinor`, `discountAmountMinor`, `taxTotalMinor`, `totalAmountMinor`, `amountPaidMinor`, `balanceDueMinor`; non-PHI descriptions only; `Draft` hidden from `patient`).
 - **Validation:** `patient` automatically scoped to own `patientId`; valid date/status filters.
 - **Error Responses:** `400`, `401`, `403` (`doctor`, `nurse` denied).
 
@@ -622,9 +655,9 @@
 - **URL:** `/api/v1/invoices`
 - **Authentication:** Required
 - **Required Role:** `receptionist` (creates `Issued_Unpaid` directly), `accountant` (`Draft` or `Issued_Unpaid`)
-- **Request Body:** `{ "patientId": "ObjectId", "appointmentId?": "ObjectId", "admissionId?": "ObjectId", "items": [{ "serviceId": "ObjectId", "quantity": "integer >= 1" }], "discountAmount?": "number (accountant only)", "asDraft?": "boolean (accountant only)" }`
-- **Response Format:** `201 Created` returning server-calculated invoice (`invoiceNo`, `subtotal`, `taxTotal`, `totalAmount`, `balanceDue`, `status`).
-- **Validation:** All prices fetched from `ServiceCatalog` (never trusted from client); `discountAmount` rejected for `receptionist` (`403`).
+- **Request Body:** `{ "patientId": "ObjectId", "appointmentId?": "ObjectId", "admissionId?": "ObjectId", "items": [{ "serviceId": "ObjectId", "quantity": "integer >= 1" }], "discountAmountMinor?": "integer >= 0 (accountant only)", "asDraft?": "boolean (accountant only)" }`
+- **Response Format:** `201 Created` returning server-calculated invoice (`invoiceNo`, `currencyCode`, `minorUnitDigits`, `subtotalMinor`, `discountAmountMinor`, `taxTotalMinor`, `totalAmountMinor`, `amountPaidMinor`, `balanceDueMinor`, `status`).
+- **Validation:** All prices fetched from `ServiceCatalog` (never trusted from client); integer minor-unit arithmetic prevents floating-point errors; `discountAmountMinor` rejected for `receptionist` (`403`).
 - **Error Responses:** `400`, `401`, `403`, `404`.
 
 ### 11.4 Get Invoice & Payment History
@@ -633,7 +666,7 @@
 - **Authentication:** Required
 - **Required Role:** `accountant`, `receptionist`, `patient` (own, non-`Draft`)
 - **Request Body:** None
-- **Response Format:** `200 OK` returning invoice details + associated `PaymentTransaction` list.
+- **Response Format:** `200 OK` returning invoice details + associated `PaymentTransaction` list (`amountMinor`, `currencyCode`).
 - **Validation:** ObjectId + ownership check.
 - **Error Responses:** `400`, `401`, `403`, `404`.
 
@@ -641,9 +674,9 @@
 - **HTTP Method:** `PATCH` (`/api/v1/invoices/:id` and `/api/v1/invoices/:id/issue`)
 - **Authentication:** Required
 - **Required Role:** `accountant`
-- **Request Body:** `{ "items?": [{ "serviceId", "quantity" }], "discountAmount?": "number" }` (none for `/issue`)
-- **Response Format:** `200 OK` returning recalculated invoice.
-- **Validation:** Editable only while `status === 'Draft'`; `discountAmount <= subtotal`.
+- **Request Body:** `{ "items?": [{ "serviceId", "quantity" }], "discountAmountMinor?": "integer >= 0" }` (none for `/issue`)
+- **Response Format:** `200 OK` returning recalculated integer minor-unit invoice.
+- **Validation:** Editable only while `status === 'Draft'`; `Number.isInteger(discountAmountMinor)` and `0 <= discountAmountMinor <= subtotalMinor`.
 - **Error Responses:** `400`, `401`, `403`, `404`, `409`.
 
 ### 11.6 Record Simulated Payment
@@ -651,54 +684,78 @@
 - **URL:** `/api/v1/invoices/:id/payments`
 - **Authentication:** Required
 - **Required Role:** `receptionist`, `accountant`
-- **Request Body:** `{ "amount": "number > 0", "method": "Cash|Card_Sim|Insurance_Sim", "notes?": "string" }`
-- **Response Format:** `201 Created` returning created `PaymentTransaction` and updated `Invoice` (`Partially_Paid` or `Paid`).
-- **Validation:** Invoice must be `Issued_Unpaid` or `Partially_Paid`; `0 < amount <= balanceDue`.
+- **Request Body:** `{ "amountMinor": "integer > 0", "currencyCode": "3-letter ISO matching Invoice", "method": "Cash|Card_Sim|Insurance_Sim", "notes?": "string" }`
+- **Response Format:** `201 Created` returning created `PaymentTransaction` (`amountMinor`, `currencyCode`) and updated `Invoice` (`amountPaidMinor`, `balanceDueMinor`, `Partially_Paid` or `Paid`).
+- **Validation:** Invoice must be `Issued_Unpaid` or `Partially_Paid`; `Number.isInteger(amountMinor)`, `0 < amountMinor <= balanceDueMinor`, and `currencyCode === invoice.currencyCode`.
 - **Error Responses:** `400`, `401`, `403`, `404`, `409`.
 
 ### 11.7 Void Invoice / Issue Simulated Refund
 - **HTTP Method:** `PATCH` (`/api/v1/invoices/:id/void`) and `POST` (`/api/v1/invoices/:id/refund`)
 - **Authentication:** Required
 - **Required Role:** `accountant`
-- **Request Body:** `{ "reason": "string (required, min 5 chars)", "amount?": "number (for refund)" }`
-- **Response Format:** `200 OK` transitioning invoice to `Void` or `Refunded` + immutable `AuditLog` & `PaymentTransaction` (for refund).
-- **Validation:** `Void` allowed only when `amountPaid === 0`; `Refund` allowed only when `amountPaid > 0`.
+- **Request Body:** `{ "reason": "string (required, min 5 chars)", "amountMinor?": "integer > 0 (for refund)", "currencyCode?": "3-letter ISO (for refund)" }`
+- **Response Format:** `200 OK` transitioning invoice to `Void` or `Refunded` + immutable `AuditLog` & `PaymentTransaction` (`amountMinor`, `currencyCode` for refund).
+- **Validation:** `Void` allowed only when `amountPaidMinor === 0`; `Refund` allowed only when `amountPaidMinor > 0` with `0 < amountMinor <= amountPaidMinor`.
 - **Error Responses:** `400`, `401`, `403`, `404`, `409`.
+
+### 11.8 Configurable Hospital Settings (`/api/v1/settings`)
+- `GET /api/v1/settings` — **Auth:** Required | **Roles:** All authenticated (`super_admin`, `accountant`, `receptionist`, `doctor`, `nurse`, `patient` read safe currency/ops defaults) | **Returns:** `currencyCode`, `currencySymbol`, `minorUnitDigits` (`0|2|3`), `defaultTaxRatePercent`, `requireBedCleaning`, `allowPartialPaymentDischarge`.
+- `PATCH /api/v1/settings` — **Auth:** Required | **Roles:** `super_admin` (all settings), `accountant` (`currencyCode`, `currencySymbol`, `minorUnitDigits`, `defaultTaxRatePercent`, `allowPartialPaymentDischarge` only) | **Validation:** Valid 3-letter ISO `currencyCode`, matching `minorUnitDigits` (`0|2|3`), `0 <= defaultTaxRatePercent <= 100`; emits `SETTINGS_UPDATED` audit log.
 
 ---
 
 ## 12. AI APIs (`/api/v1/ai` — Google Gemini Gateway)
 
-> **Security & Safety Rules:** All `/api/v1/ai/*` endpoints use server-side `GEMINI_API_KEY`, enforce per-user rate limits, verify resource ownership before calling Gemini, strip direct PII (`name`, `MRN`, `phone`, `email`, `DOB`, `address`), and return a mandatory non-diagnostic disclaimer.
+> **Security & Safety Rules:** All `/api/v1/ai/*` endpoints use server-side `GEMINI_API_KEY`, enforce per-user rate limits, verify resource ownership before calling Gemini, strip direct PII (`name`, `MRN`, `phone`, `email`, `DOB`, `address`), and return a mandatory disclaimer. Clinical AI outputs explicitly require doctor review.
 
-### 12.1 Clinical Note & EMR Summarization
+### 12.1 Medical Report Summarizer
 - **HTTP Method:** `POST`
-- **URL:** `/api/v1/ai/clinical-summary`
+- **URL:** `/api/v1/ai/report-summary`
+- **Authentication:** Required
+- **Required Role:** `doctor`
+- **Request Body:** `{ "labOrderId": "ObjectId" }`
+- **Response Format:** `200 OK` `{ "success": true, "data": { "summary": "string", "flaggedParameters": [], "requiresDoctorReview": true, "disclaimer": "Assistive summary only. Requires licensed doctor review." } }`.
+- **Validation:** `LabOrder` must belong to an assigned patient and contain structured results; direct PII stripped.
+- **Error Responses:** `400`, `401`, `403`, `404`, `429`, `503`.
+
+### 12.2 Doctor Notes Summarizer
+- **HTTP Method:** `POST`
+- **URL:** `/api/v1/ai/notes-summary`
 - **Authentication:** Required
 - **Required Role:** `doctor`
 - **Request Body:** `{ "patientId": "ObjectId", "encounterLimit?": "integer (1-10, default 5)" }`
-- **Response Format:** `200 OK` `{ "success": true, "data": { "summary": "string", "keyHighlights": [], "disclaimer": "Assistive AI summary only..." } }`.
-- **Validation:** Doctor must have care relationship with `patientId`; rate-limited; direct PII stripped before Gemini prompt.
-- **Error Responses:** `400`, `401`, `403`, `404`, `429`, `503` (Gemini timeout/unavailable fallback).
-
-### 12.2 Plain-Language Lab or Prescription Explanation
-- **HTTP Method:** `POST`
-- **URL:** `/api/v1/ai/explain-report`
-- **Authentication:** Required
-- **Required Role:** `patient` (own published/finalized record), `doctor`
-- **Request Body:** `{ "resourceType": "lab_order|prescription", "resourceId": "ObjectId" }`
-- **Response Format:** `200 OK` `{ "success": true, "data": { "explanation": "string", "questionsForDoctor": [], "disclaimer": "For informational purposes only..." } }`.
-- **Validation:** Target record must be `Published` (lab) or `Finalized` (prescription); strict `patientId` ownership check for `patient`.
+- **Response Format:** `200 OK` `{ "success": true, "data": { "summary": "string", "keyHighlights": [], "requiresDoctorReview": true, "disclaimer": "Assistive summary only. Requires doctor review." } }`.
+- **Validation:** Doctor must have care relationship with `patientId`; direct PII stripped before Gemini prompt.
 - **Error Responses:** `400`, `401`, `403`, `404`, `429`, `503`.
 
-### 12.3 Symptom Intake Pre-Screening
+### 12.3 Prescription Explanation
 - **HTTP Method:** `POST`
-- **URL:** `/api/v1/ai/intake-prescreen`
+- **URL:** `/api/v1/ai/prescription-explanation`
+- **Authentication:** Required
+- **Required Role:** `patient` (own `Finalized` prescription), `doctor`
+- **Request Body:** `{ "prescriptionId": "ObjectId" }`
+- **Response Format:** `200 OK` `{ "success": true, "data": { "explanation": "string", "medicationBreakdown": [], "questionsForDoctor": [], "disclaimer": "For informational purposes only; follow your doctor's instructions." } }`.
+- **Validation:** Prescription must be `Finalized`; strict `patientId` ownership check for `patient`.
+- **Error Responses:** `400`, `401`, `403`, `404`, `429`, `503`.
+
+### 12.4 AI Appointment Assistant
+- **HTTP Method:** `POST`
+- **URL:** `/api/v1/ai/appointment-assistant`
 - **Authentication:** Required
 - **Required Role:** `patient`, `receptionist`
-- **Request Body:** `{ "symptoms": "string (10-1000 chars)", "duration?": "string", "severity?": "mild|moderate|severe", "notes?": "string" }`
-- **Response Format:** `200 OK` `{ "success": true, "data": { "structuredIntake": "string", "suggestedDepartment?": "string", "disclaimer": "Not a medical diagnosis..." } }`.
-- **Validation:** Sanitized bounded text; prompt rejects personal contact fields and enforces non-diagnostic system instructions.
+- **Request Body:** `{ "symptoms": "string (10-1000 chars)", "preferredDate?": "YYYY-MM-DD", "severity?": "mild|moderate|severe" }`
+- **Response Format:** `200 OK` `{ "success": true, "data": { "structuredReason": "string", "suggestedDepartments": [], "recommendedQuestions": [], "disclaimer": "Not a medical diagnosis. Booking assistance only." } }`.
+- **Validation:** Sanitized bounded text; active departments fetched server-side for non-diagnostic matching.
+- **Error Responses:** `400`, `401`, `403`, `429`, `503`.
+
+### 12.5 AI Hospital Analytics *(Aggregated Non-Identifiable Data Only)*
+- **HTTP Method:** `POST`
+- **URL:** `/api/v1/ai/hospital-analytics`
+- **Authentication:** Required
+- **Required Role:** `super_admin`, `accountant`
+- **Request Body:** `{ "from": "YYYY-MM-DD", "to": "YYYY-MM-DD", "focus?": "operations|finance|combined" }`
+- **Response Format:** `200 OK` `{ "success": true, "data": { "insights": "string", "trends": [], "recommendations": [], "dataScope": "aggregated_non_identifiable", "disclaimer": "Generated strictly from anonymized facility aggregates." } }`.
+- **Validation:** Valid date range (`from <= to`); server computes anonymous numerical counts/revenue aggregates (zero patient names, MRNs, or clinical PHI) prior to calling Gemini; `accountant` queries `finance` aggregates only.
 - **Error Responses:** `400`, `401`, `403`, `429`, `503`.
 
 ---
@@ -749,16 +806,14 @@
 
 ## Assumptions
 
-1. **Versioned Base Path (`/api/v1`):** Endpoints adopt `/api/v1` as the canonical REST prefix over the `/api` modules sketched in `04` and `05` to enable future non-breaking API evolution.
-2. **Pharmacy Endpoints Mapped to Existing 6 Roles:** Because Section 10 explicitly requested Pharmacy APIs while `03-roles-permissions.md` defines 6 roles (`super_admin`, `doctor`, `receptionist`, `nurse`, `accountant`, `patient`) without a `pharmacist` role, Pharmacy catalog/dispensing routes are provisionally assigned to `super_admin`, `nurse`, and `doctor`.
-3. **Lab Result Publishing Actor:** `PATCH /api/v1/labs/:id/results` is provisionally assigned to `doctor` pending confirmation of `UCR-009`.
-4. **OpenAPI Draft Included:** A companion OpenAPI 3.0.3 draft is saved at [openapi.yaml](./openapi.yaml).
+1. **Versioned Base Path (`/api/v1`):** Adopted `/api/v1` as the canonical REST prefix across all implemented and planned endpoints.
+2. **Confirmed 6-Role Scope & Nurse Permission Flag:** Pharmacy (`Medication` collection) and Lab (Doctor + Nurse with `User.permissions.canPublishLabResults === true` + PDF/image attachments) operate strictly within the 6 canonical roles.
+3. **Integer Minor-Unit Billing:** All monetary API payloads and responses use `amountMinor` / `*Minor` integers paired with `currencyCode` and `minorUnitDigits` from `HospitalSettings`.
+4. **Configurable Operational Rules:** `/api/v1/settings` manages currency, minor-unit digits, default tax, bed cleaning transitions, and partial-payment discharge allowance.
+5. **OpenAPI Draft Included:** Companion OpenAPI 3.0.3 draft is synchronized at [openapi.yaml](./openapi.yaml).
 
 ---
 
-## Unresolved Questions (For Stakeholder Review)
+## Remaining Unresolved Questions
 
-1. **Pharmacy Role & Scope (`UCR-002` / `03-roles-permissions.md`):** Should Pharmacy APIs (Section 10) be executed by `Nurse`/`Doctor` as currently mapped, or do you want to introduce a 7th `pharmacist` role and add a `medications` collection to `06-database-design.md`?
-2. **API Prefix Preference:** Do you prefer `/api/v1/...` or unversioned `/api/...`?
-3. **Patient Self-Registration (`UCR-004`):** Should `POST /api/v1/auth/register` be active in v1, or disabled so only `Receptionist`/`Super Admin` create patient accounts?
-4. **Lab Result Entry (`UCR-009`):** Confirm whether `Doctor`, `Nurse`, or both can publish lab results via `PATCH /api/v1/labs/:id/results`.
+None — all REST API specifications are finalized and ready for implementation upon user approval.

@@ -2,17 +2,19 @@
 
 **Document ID:** `06-database-design.md`  
 **Project Name:** MediCare HMS (AI-Powered Hospital Management System)  
-**Version:** 1.0  
-**Status:** Draft — Pending Stakeholder Approval  
+**Version:** 1.2  
+**Status:** Reconciled — Updated per Stakeholder Final Implementation Decisions  
 **Date:** 2026-12-06  
 **Prepared By:** Senior MongoDB Database Architect  
 **References:** [01-project-brief.md](./01-project-brief.md), [02-software-requirements.md](./02-software-requirements.md), [03-roles-permissions.md](./03-roles-permissions.md), [04-user-journeys-use-cases.md](./04-user-journeys-use-cases.md), [05-system-architecture.md](./05-system-architecture.md)
+
+> **Revision Note (v1.2):** Standardized all monetary fields on **integer minor units** (`amountMinor` / `*Minor` with `Number.isInteger` validation, paired with `currencyCode` and `HospitalSettings.minorUnitDigits`)—eliminating floating-point monetary storage/math—and locked `User.permissions.canPublishLabResults` (`Boolean`, default `false`, `super_admin`-controlled) and `Recharts` alignment. Builds on v1.1 (`Medication`, `HospitalSettings`, `Counter`, `StoredFile`).
 
 ---
 
 ## 1. All Collections Overview
 
-MediCare HMS uses **17 logical MongoDB collections** managed via Mongoose ODM, partitioned across Identity/Governance, Clinical EMR, Inpatient Operations, Billing/Finance, Storage, and Security Audit domains.
+MediCare HMS uses **20 logical MongoDB collections** managed via Mongoose ODM, partitioned across Identity/Governance, Clinical EMR, Pharmacy, Inpatient Operations, Billing/Finance, Storage, Configuration, and Security Audit domains.
 
 | # | Collection Name | Logical Model | Domain | Purpose |
 | :--- | :--- | :--- | :--- | :--- |
@@ -31,8 +33,11 @@ MediCare HMS uses **17 logical MongoDB collections** managed via Mongoose ODM, p
 | 13 | `servicecatalogs` | `ServiceCatalog` | Catalog & Billing | Server-authoritative fees for consults, labs, ward beds, procedures. |
 | 14 | `invoices` | `Invoice` | Billing & Finance | Itemized bills (PHI-free descriptions), balances, status lifecycle. |
 | 15 | `paymenttransactions` | `PaymentTransaction` | Billing & Finance | Append-only simulated payments, refunds, and accounting adjustments. |
-| 16 | `storedfiles` | `StoredFile` | Storage | Metadata for private uploaded documents/images (`UCR-008`). |
-| 17 | `auditlogs` | `AuditLog` | Security & Audit | Append-only security, RBAC, role change, billing void, and AI metadata logs. |
+| 16 | `storedfiles` | `StoredFile` | Storage | Metadata for v1 private uploaded Lab PDF/image files & avatars. |
+| 17 | `auditlogs` | `AuditLog` | Security & Audit | Append-only security, RBAC, role change, lab publish, billing void, and AI metadata logs. |
+| 18 | `medications` | `Medication` | Pharmacy | Medication catalog, unit pricing, stock quantities, and reorder thresholds. |
+| 19 | `hospitalsettings` | `HospitalSettings` | Configuration | Configurable currency, default tax rate, bed cleaning toggle, and partial-payment discharge rule. |
+| 20 | `counters` | `Counter` | System Utility | Atomic sequential counters for `MRN`, `APT`, `ENC`, `RX`, `LAB`, `ADM`, `INV`, `TXN`. |
 
 ---
 
@@ -40,7 +45,7 @@ MediCare HMS uses **17 logical MongoDB collections** managed via Mongoose ODM, p
 
 > **Global Schema Conventions:**
 > - Every collection includes MongoDB `_id` (`ObjectId`) and Mongoose `timestamps: true` (`createdAt`, `updatedAt` of type `Date`), except append-only `auditlogs` and `paymenttransactions` which require `createdAt` (`updatedAt` disabled to reinforce immutability).
-> - Monetary values use `Number` (stored as fixed-precision decimal or integer minor units/cents; see Assumptions) and are never trusted from untrusted client inputs.
+> - **Monetary Storage Rule:** Monetary values are **never** stored as floating-point decimal numbers. All prices, taxes, discounts, invoice totals, and payment/refund amounts are stored strictly as **integer minor units** (`amountMinor` or `*Minor` integer fields validated with `Number.isInteger`) paired with an uppercase 3-letter ISO-4217 `currencyCode` (respecting currency-specific `minorUnitDigits` from `HospitalSettings`: e.g., `2` for `USD`/`EUR`/`GBP`/`BDT`, `0` for `JPY`, `3` for `KWD`), and are never trusted from untrusted client inputs.
 
 ### 2.1 `users` (`User`)
 | Field | Data Type | Req / Opt | Default / Constraints | Privacy & Integrity Notes |
@@ -53,6 +58,7 @@ MediCare HMS uses **17 logical MongoDB collections** managed via Mongoose ODM, p
 | `isActive` | `Boolean` | **Required** | `true` | Soft deactivation flag (never hard-delete users). |
 | `tokenVersion` | `Number` | **Required** | `0`, integer `>= 0` | Incremented on role change, password reset, or deactivation to revoke JWTs immediately. |
 | `lastLoginAt` | `Date` | Optional | `null` | Updated on successful login. |
+| `permissions` | `Object` | Optional | Embedded: `{ canPublishLabResults: Boolean (default false) }` | Default `false`. Only `super_admin` can grant/revoke for `nurse` accounts; enforced server-side. |
 | `createdBy` | `ObjectId` | Optional | Ref: `User` | Null for seeded/self-registered accounts. |
 
 ### 2.2 `departments` (`Department`)
@@ -156,9 +162,12 @@ MediCare HMS uses **17 logical MongoDB collections** managed via Mongoose ODM, p
 | `encounterId` | `ObjectId` | **Required** | Ref: `Encounter` | Clinical context parent. |
 | `patientId` | `ObjectId` | **Required** | Ref: `Patient` | **Tier 2 Clinical PHI**. |
 | `doctorId` | `ObjectId` | **Required** | Ref: `User` (`Doctor`) | Prescribing clinician. |
-| `medications` | `Array<Object>` | **Required** | Min 1 item: `{ name, dosage, frequency, duration, route, instructions }` | Embedded line items. |
+| `medications` | `Array<Object>` | **Required** | Min 1 item: `{ medicationId? (Ref: Medication), name, dosage, frequency, duration, route, instructions, quantityPrescribed?, quantityDispensed? }` | Embedded line items optionally linked to Pharmacy `Medication` inventory. |
 | `notes` | `String` | Optional | Max 1000 chars | General prescription guidance. |
 | `status` | `String` | **Required** | Enum: `Draft`, `Finalized`, `Cancelled` | Default: `Draft`. Immutable once `Finalized`. |
+| `dispenseStatus` | `String` | **Required** | Enum: `Pending`, `Partially_Dispensed`, `Dispensed` | Default: `Pending`; updated by `Nurse` / `Doctor` during pharmacy fulfillment. |
+| `dispensedBy` | `ObjectId` | Optional | Ref: `User` (`Nurse` or `Doctor`) | Dispensing actor audit attribution. |
+| `dispensedAt` | `Date` | Optional | Date | Timestamp of last dispensing action. |
 | `finalizedAt` | `Date` | Optional | Date | Visible to `Patient` & `Nurse` once finalized. |
 
 ### 2.9 `laborders` (`LabOrder`)
@@ -178,8 +187,8 @@ MediCare HMS uses **17 logical MongoDB collections** managed via Mongoose ODM, p
 | `sampleCollectedAt` | `Date` | Optional | Date | Timestamp. |
 | `results` | `Array<Object>` | Optional | Embedded: `{ parameter, value, unit, referenceRange, flag ('Normal'|'High'|'Low'|'Critical') }` | Structured test measurements. |
 | `interpretation` | `String` | Optional | Max 2000 chars | Diagnostic remarks. |
-| `attachmentFileIds` | `Array<ObjectId>` | Optional | Ref: `StoredFile` | Optional PDF/image attachments (`UCR-008`). |
-| `publishedBy` | `ObjectId` | Optional | Ref: `User` | Clinical actor who published report. |
+| `attachmentFileIds` | `Array<ObjectId>` | Optional | Ref: `StoredFile` | Active in v1 for PDF/image lab report attachments. |
+| `publishedBy` | `ObjectId` | Optional | Ref: `User` (`Doctor` or authorized `Nurse`) | Clinical actor who published report (must be audit-logged). |
 | `publishedAt` | `Date` | Optional | Date | Visible to `Patient` only after `Published`. |
 
 ### 2.10 `wards` (`Ward`) & 2.11 `beds` (`Bed`)
@@ -231,8 +240,8 @@ MediCare HMS uses **17 logical MongoDB collections** managed via Mongoose ODM, p
 | `code` | `String` | **Required** | Uppercase, unique | e.g., `CONS-CARD`, `LAB-CBC`, `BED-ICU`. |
 | `name` | `String` | **Required** | Trimmed, max 120 chars | Billable line-item description (non-PHI). |
 | `category` | `String` | **Required** | Enum: `consultation`, `laboratory`, `bed_charge`, `procedure`, `nursing`, `other` | Financial grouping. |
-| `unitPrice` | `Number` | **Required** | `>= 0` | Authoritative server-side price (dummy dev values). |
-| `taxRatePercent` | `Number` | **Required** | `0`, range `0–100` | Default tax configuration. |
+| `unitPrice` | `Object` | **Required** | Embedded `{ amountMinor: Number (Integer >= 0), currencyCode: String (3-letter ISO) }` | Authoritative server-side minor-unit price (dummy dev values; zero floats). |
+| `taxRatePercent` | `Number` | **Required** | `0`, range `0–100` | Default tax configuration (overrides `HospitalSettings.defaultTaxRatePercent` when set). |
 | `isActive` | `Boolean` | **Required** | `true` | Deactivated items remain readable on historical invoices. |
 
 ### 2.14 `invoices` (`Invoice`)
@@ -242,13 +251,15 @@ MediCare HMS uses **17 logical MongoDB collections** managed via Mongoose ODM, p
 | `patientId` | `ObjectId` | **Required** | Ref: `Patient` | Payer/patient reference. |
 | `appointmentId` | `ObjectId` | Optional | Ref: `Appointment` | Optional outpatient link. |
 | `admissionId` | `ObjectId` | Optional | Ref: `Admission` | Optional inpatient link. |
-| `lineItems` | `Array<Object>` | **Required** | Min 1: `{ serviceId (Ref: ServiceCatalog), code, description, quantity (>=1), unitPrice (>=0), taxAmount (>=0), lineTotal (>=0) }` | **Strictly non-PHI descriptions** so `Accountant` and `Receptionist` never see clinical diagnoses. |
-| `subtotal` | `Number` | **Required** | `>= 0` | Server-computed sum of `lineTotal` before tax/discount. |
-| `discountAmount` | `Number` | **Required** | `0`, `>= 0`, `<= subtotal` | Adjustable only by `Accountant`. |
-| `taxTotal` | `Number` | **Required** | `0`, `>= 0` | Server-computed tax. |
-| `totalAmount` | `Number` | **Required** | `>= 0` | `subtotal - discountAmount + taxTotal`. |
-| `amountPaid` | `Number` | **Required** | `0`, `>= 0` | Derived from settled `PaymentTransaction` sum. |
-| `balanceDue` | `Number` | **Required** | `>= 0` | `totalAmount - amountPaid`. |
+| `currencyCode` | `String` | **Required** | Uppercase 3-letter ISO code (snapshot from `HospitalSettings`) | Locks invoice currency across line items & partial payments. |
+| `minorUnitDigits` | `Number` | **Required** | Integer enum `[0, 2, 3]` (snapshot from `HospitalSettings`) | Preserves exact minor-unit formatting precision historically. |
+| `lineItems` | `Array<Object>` | **Required** | Min 1: `{ serviceId (Ref: ServiceCatalog), code, description, quantity (>=1), unitPrice: { amountMinor: Integer (>=0), currencyCode }, taxAmountMinor: Integer (>=0), lineTotalMinor: Integer (>=0) }` | **Strictly non-PHI descriptions**; integer minor units prevent float drift. |
+| `subtotalMinor` | `Number` | **Required** | Integer `>= 0` (`Number.isInteger`) | Server-computed integer sum of `lineTotalMinor` before tax/discount. |
+| `discountAmountMinor` | `Number` | **Required** | Integer `0`, `>= 0`, `<= subtotalMinor` | Adjustable only by `Accountant`. |
+| `taxTotalMinor` | `Number` | **Required** | Integer `0`, `>= 0` | Server-computed integer minor-unit tax total. |
+| `totalAmountMinor` | `Number` | **Required** | Integer `>= 0` | `subtotalMinor - discountAmountMinor + taxTotalMinor`. |
+| `amountPaidMinor` | `Number` | **Required** | Integer `0`, `>= 0` | Exact integer sum from settled `PaymentTransaction` entries. |
+| `balanceDueMinor` | `Number` | **Required** | Integer `>= 0` | Exact integer subtraction: `totalAmountMinor - amountPaidMinor`. |
 | `status` | `String` | **Required** | Enum: `Draft`, `Issued_Unpaid`, `Partially_Paid`, `Paid`, `Void`, `Refunded` | Managed by Billing Lifecycle. |
 | `issuedBy` | `ObjectId` | **Required** | Ref: `User` | `Receptionist` or `Accountant`. |
 | `issuedAt` | `Date` | Optional | Date | Set upon transitioning out of `Draft`. |
@@ -263,7 +274,8 @@ MediCare HMS uses **17 logical MongoDB collections** managed via Mongoose ODM, p
 | `patientId` | `ObjectId` | **Required** | Ref: `Patient` | Denormalized for fast patient billing queries. |
 | `type` | `String` | **Required** | Enum: `Payment`, `Refund`, `Adjustment` | Ledger direction. |
 | `method` | `String` | **Required** | Enum: `Cash`, `Card_Sim`, `Insurance_Sim`, `System_Adjustment` | Simulated v1 payment methods. |
-| `amount` | `Number` | **Required** | `> 0` | Always positive; `type` determines ledger sign. |
+| `amountMinor` | `Number` | **Required** | Integer `> 0` (`Number.isInteger`) | Positive integer minor units; `type` determines ledger sign. |
+| `currencyCode` | `String` | **Required** | Uppercase 3-letter ISO code matching `Invoice.currencyCode` | Prevents cross-currency ledger mismatch. |
 | `recordedBy` | `ObjectId` | **Required** | Ref: `User` | `Receptionist` (Payment) or `Accountant` (All). |
 | `notes` | `String` | Optional | Max 300 chars | Reference or adjustment note. |
 | `createdAt` | `Date` | **Required** | Immutable `Date.now` | Append-only; updates/deletes blocked. |
@@ -294,6 +306,38 @@ MediCare HMS uses **17 logical MongoDB collections** managed via Mongoose ODM, p
 | `metadata` | `Object` | Optional | Safe key-value summary (e.g., `{ previousRole, newRole, aiFeature, latencyMs }`) | **Must never contain passwords, JWTs, API keys, or raw clinical PHI/AI prompts.** |
 | `ipAddress` | `String` | Optional | Max 45 chars | Request IP metadata. |
 | `createdAt` | `Date` | **Required** | Immutable `Date.now` | Append-only; never updated or deleted. |
+
+### 2.18 `medications` (`Medication`)
+| Field | Data Type | Req / Opt | Default / Constraints | Privacy & Integrity Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| `sku` | `String` | **Required** | Uppercase, trimmed, unique (e.g., `MED-AMLO-5MG`) | Unique pharmacy stock keeping unit. |
+| `name` | `String` | **Required** | Trimmed, 2–120 chars | Medication brand/display name. |
+| `genericName` | `String` | Optional | Trimmed, max 120 chars | Generic pharmacological name. |
+| `form` | `String` | **Required** | Enum: `Tablet`, `Capsule`, `Syrup`, `Injection`, `Ointment`, `Drops`, `Other` | Dosage form. |
+| `strength` | `String` | **Required** | Trimmed (e.g., `5 mg`, `500 mg`) | Unit strength. |
+| `stockQuantity` | `Number` | **Required** | Integer `>= 0`, default `0` | Decremented atomically via `{ _id, stockQuantity: { $gte: qty } }` on dispense. |
+| `reorderLevel` | `Number` | **Required** | Integer `>= 0`, default `10` | Triggers low-stock alert badge. |
+| `unitPrice` | `Object` | **Required** | Embedded `{ amountMinor: Number (Integer >= 0), currencyCode: String (3-letter ISO) }` | Authoritative minor-unit price for pharmacy billing integration. |
+| `isActive` | `Boolean` | **Required** | `true` | Soft-archive flag. |
+| `updatedBy` | `ObjectId` | Optional | Ref: `User` | Last stock/catalog updater. |
+
+### 2.19 `hospitalsettings` (`HospitalSettings`)
+| Field | Data Type | Req / Opt | Default / Constraints | Privacy & Integrity Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| `key` | `String` | **Required** | Unique singleton key (`'default'`) | Ensures a single active config document. |
+| `currencyCode` | `String` | **Required** | Uppercase 3-letter ISO code, default `'USD'` | Configurable billing currency. |
+| `currencySymbol` | `String` | **Required** | Max 5 chars, default `'$'` | Display symbol across UI/invoices. |
+| `minorUnitDigits` | `Number` | **Required** | Integer enum `[0, 2, 3]`, default `2` | Currency minor-unit decimals (e.g., `2` for `USD`/`EUR`/`BDT`, `0` for `JPY`, `3` for `KWD`). |
+| `defaultTaxRatePercent` | `Number` | **Required** | `0`, range `0–100` | Default invoice tax unless overridden by `ServiceCatalog` item. |
+| `requireBedCleaning` | `Boolean` | **Required** | `true` | When `true`, discharged beds enter `Cleaning` before `Available`. |
+| `allowPartialPaymentDischarge` | `Boolean` | **Required** | `false` | When `true`, `Accountant` may clear inpatient discharge with `Partially_Paid` status. |
+| `updatedBy` | `ObjectId` | Optional | Ref: `User` (`Super Admin` or `Accountant`) | Config change audit attribution. |
+
+### 2.20 `counters` (`Counter`)
+| Field | Data Type | Req / Opt | Default / Constraints | Privacy & Integrity Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| `key` | `String` | **Required** | Unique (e.g., `MRN-2026`, `INV-2026`) | Sequence bucket identifier. |
+| `seq` | `Number` | **Required** | Integer `>= 0`, default `0` | Incremented atomically via `$inc: { seq: 1 }`. |
 
 ---
 
@@ -352,6 +396,9 @@ MediCare HMS uses **17 logical MongoDB collections** managed via Mongoose ODM, p
 | `invoices` | `{ invoiceNo: 1 }` | Unique | Unique sequential/formatted invoice number. |
 | `paymenttransactions` | `{ transactionNo: 1 }` | Unique | Unique ledger transaction reference. |
 | `storedfiles` | `{ storageKey: 1 }` | Unique | Prevents storage key collisions. |
+| `medications` | `{ sku: 1 }` | Unique | Unique pharmacy SKU identifier. |
+| `hospitalsettings` | `{ key: 1 }` | Unique | Guarantees singleton facility settings document. |
+| `counters` | `{ key: 1 }` | Unique | Guarantees unique atomic sequence buckets. |
 
 ---
 
@@ -361,15 +408,17 @@ MediCare HMS uses **17 logical MongoDB collections** managed via Mongoose ODM, p
 - **Canonical Enums:** All status, role, gender, blood group, priority, and payment method fields must validate strictly against Mongoose `enum` lists.
 - **Physiological Bounds (`Vitals`):** Numeric bounds enforced on `systolicBp` (40–300), `diastolicBp` (20–200, plus cross-field `diastolicBp < systolicBp`), `heartRate` (20–250), `temperatureC` (30–45), `spo2` (50–100).
 - **Temporal Integrity (`Appointment` & `Admission`):** `scheduledEnd > scheduledStart`; `dateOfBirth <= now`; `dischargedAt >= admittedAt`.
-- **Financial Integrity (`Invoice` & `PaymentTransaction`):**
-  - `unitPrice >= 0`, `quantity >= 1`, `discountAmount <= subtotal`, `amountPaid <= totalAmount`, `balanceDue === totalAmount - amountPaid`.
-  - `PaymentTransaction.amount > 0`.
+- **Financial Integrity (`Invoice` & `PaymentTransaction` — Integer Minor Units Only):**
+  - All monetary fields validate `Number.isInteger(value)` (`>= 0` for prices/subtotals/taxes/discounts/balances; `> 0` for `PaymentTransaction.amountMinor`). Floating-point storage of money is rejected at both Zod DTO and Mongoose schema layers.
+  - Line-item math: `lineTotalMinor === unitPrice.amountMinor * quantity`; `taxAmountMinor === Math.round((taxableMinor * effectiveTaxRatePercent) / 100)` using integer rounding.
+  - Invoice math: `quantity >= 1`, `discountAmountMinor <= subtotalMinor`, `totalAmountMinor === subtotalMinor - discountAmountMinor + taxTotalMinor`, `amountPaidMinor <= totalAmountMinor`, `balanceDueMinor === totalAmountMinor - amountPaidMinor`.
+  - `PaymentTransaction.currencyCode === Invoice.currencyCode` and `PaymentTransaction.amountMinor <= Invoice.balanceDueMinor` (for `Payment`).
   - `voidOrRefundReason` required whenever `Invoice.status` transitions to `Void` or `Refunded`.
 
 ### 7.2 Immutability & Lifecycle Integrity Rules
 - **Finalized Encounters & Prescriptions:** Once `status === 'Finalized'`, schema/service guards reject direct modifications to `chiefComplaint`, `clinicalNotes`, `diagnosis`, or `medications[]`. Only `addendums[]` push operations are permitted for encounters by an authorized Doctor.
 - **Published Lab Reports:** Once `status === 'Published'`, `results[]` and `interpretation` cannot be silently overwritten.
-- **Settled/Voided Invoices:** Once `status` is `Paid`, `Void`, or `Refunded`, `lineItems[]` and `discountAmount` are locked.
+- **Settled/Voided Invoices:** Once `status` is `Paid`, `Void`, or `Refunded`, `lineItems[]` and `discountAmountMinor` are locked.
 - **Append-Only Collections:** `PaymentTransaction` and `AuditLog` reject `updateOne`, `findOneAndUpdate`, and `deleteOne` at both service and Mongoose hook levels.
 
 ---
@@ -396,6 +445,8 @@ Beyond the unique constraints in Section 6, the following compound indexes suppo
 | `admissions` | `{ patientId: 1, status: 1 }`, `{ status: 1, updatedAt: -1 }` | Active inpatient census & discharge clearance queue. |
 | `invoices` | `{ patientId: 1, createdAt: -1 }` | Patient billing history & Receptionist checkout lookup. |
 | `invoices` | `{ status: 1, issuedAt: -1 }` | Accountant unpaid/partially-paid queue. |
+| `medications` | `{ name: 1, isActive: 1 }`, `{ stockQuantity: 1, reorderLevel: 1 }` | Medication search & low-stock reorder queries. |
+| `prescriptions` | `{ dispenseStatus: 1, status: 1, finalizedAt: 1 }` | Pharmacy dispense queue queries. |
 | `paymenttransactions` | `{ invoiceId: 1, createdAt: 1 }`, `{ createdAt: -1, type: 1 }` | Invoice payment timeline & Accountant daily/monthly financial summaries. |
 | `auditlogs` | `{ domain: 1, createdAt: -1 }`, `{ actorId: 1, createdAt: -1 }` | Super Admin security investigation & Accountant billing audit log filtering. |
 
@@ -601,7 +652,7 @@ Beyond the unique constraints in Section 6, the following compound indexes suppo
 }
 ```
 
-### 10.8 `invoices` & `paymenttransactions`
+### 10.8 `invoices` & `paymenttransactions` (Integer Minor Units)
 ```json
 {
   "_id": "675300000000000000001101",
@@ -609,32 +660,34 @@ Beyond the unique constraints in Section 6, the following compound indexes suppo
   "patientId": "675300000000000000000201",
   "appointmentId": "675300000000000000000301",
   "admissionId": null,
+  "currencyCode": "USD",
+  "minorUnitDigits": 2,
   "lineItems": [
     {
       "serviceId": "675300000000000000000901",
       "code": "CONS-CARD",
       "description": "Cardiology Outpatient Consultation",
       "quantity": 1,
-      "unitPrice": 80,
-      "taxAmount": 0,
-      "lineTotal": 80
+      "unitPrice": { "amountMinor": 8000, "currencyCode": "USD" },
+      "taxAmountMinor": 0,
+      "lineTotalMinor": 8000
     },
     {
       "serviceId": "675300000000000000000902",
       "code": "LAB-CBC",
       "description": "Complete Blood Count (CBC)",
       "quantity": 1,
-      "unitPrice": 25,
-      "taxAmount": 0,
-      "lineTotal": 25
+      "unitPrice": { "amountMinor": 2500, "currencyCode": "USD" },
+      "taxAmountMinor": 0,
+      "lineTotalMinor": 2500
     }
   ],
-  "subtotal": 105,
-  "discountAmount": 0,
-  "taxTotal": 0,
-  "totalAmount": 105,
-  "amountPaid": 105,
-  "balanceDue": 0,
+  "subtotalMinor": 10500,
+  "discountAmountMinor": 0,
+  "taxTotalMinor": 0,
+  "totalAmountMinor": 10500,
+  "amountPaidMinor": 10500,
+  "balanceDueMinor": 0,
   "status": "Paid",
   "issuedBy": "675300000000000000000103",
   "issuedAt": "2026-12-06T09:25:00.000Z",
@@ -651,9 +704,10 @@ Beyond the unique constraints in Section 6, the following compound indexes suppo
   "patientId": "675300000000000000000201",
   "type": "Payment",
   "method": "Card_Sim",
-  "amount": 105,
+  "amountMinor": 10500,
+  "currencyCode": "USD",
   "recordedBy": "675300000000000000000103",
-  "notes": "Simulated front-desk checkout payment",
+  "notes": "Simulated front-desk checkout payment ($105.00)",
   "createdAt": "2026-12-06T09:28:00.000Z"
 }
 ```
@@ -670,12 +724,48 @@ Beyond the unique constraints in Section 6, the following compound indexes suppo
   "resourceId": "675300000000000000000201",
   "outcome": "SUCCESS",
   "metadata": {
-    "feature": "clinical-summary",
+    "feature": "notes-summary",
     "latencyMs": 1420,
     "piiStripped": true
   },
   "ipAddress": "127.0.0.1",
   "createdAt": "2026-12-06T09:01:00.000Z"
+}
+```
+
+### 10.10 `medications` (Pharmacy Inventory Example)
+```json
+{
+  "_id": "675300000000000000001501",
+  "sku": "MED-AMLO-5MG",
+  "name": "Amlodipine",
+  "genericName": "Amlodipine Besylate",
+  "form": "Tablet",
+  "strength": "5 mg",
+  "stockQuantity": 250,
+  "reorderLevel": 40,
+  "unitPrice": { "amountMinor": 75, "currencyCode": "USD" },
+  "isActive": true,
+  "updatedBy": "675300000000000000000101",
+  "createdAt": "2026-12-01T08:00:00.000Z",
+  "updatedAt": "2026-12-06T09:00:00.000Z"
+}
+```
+
+### 10.11 `hospitalsettings` (Configurable Rules Example)
+```json
+{
+  "_id": "675300000000000000001601",
+  "key": "default",
+  "currencyCode": "USD",
+  "currencySymbol": "$",
+  "minorUnitDigits": 2,
+  "defaultTaxRatePercent": 5,
+  "requireBedCleaning": true,
+  "allowPartialPaymentDischarge": false,
+  "updatedBy": "675300000000000000000101",
+  "createdAt": "2026-12-01T08:00:00.000Z",
+  "updatedAt": "2026-12-06T08:00:00.000Z"
 }
 ```
 
@@ -717,6 +807,8 @@ erDiagram
     Invoice ||--o{ PaymentTransaction : "settled_by"
 
     LabOrder ||--o{ StoredFile : "attaches"
+    Medication ||--o{ Prescription : "referenced_by"
+    User ||--o{ HospitalSettings : "configures"
     User ||--o{ AuditLog : "triggers"
 ```
 
@@ -724,17 +816,14 @@ erDiagram
 
 ## Assumptions
 
-1. **Monetary Representation:** Sample JSON and schema fields model currency as standard decimal `Number` values (e.g., `105.00`) rounded to 2 decimal places server-side in development; if strict integer minor units (cents) are preferred for production accounting, fields can be stored as integers without changing collection relationships.
-2. **File Attachments Readiness (`StoredFile`):** The `storedfiles` collection is included in the database blueprint to support optional lab report PDFs/images (`UCR-008`) without schema redesign if enabled in v1.
-3. **Lab Result Publication Actor:** `LabOrder.publishedBy` references `User` (expected to be `Doctor` or designated clinical role pending `UCR-009`).
-4. **Sequence Number Generation:** Human-readable keys (`MRN-YYYY-NNNN`, `APT-YYYY-NNNN`, `INV-YYYY-NNNN`) assume a lightweight atomic `Counter` helper or timestamp+random/sequence generator inside MongoDB to prevent collisions.
-5. **Single-Facility Deployment:** Collections omit `hospitalId` / `tenantId` in v1 per the single-facility baseline (`01-project-brief.md`).
+1. **Monetary Representation (Integer Minor Units):** Monetary values are **never** stored as floating-point decimal numbers. Every monetary value uses integer minor units (`amountMinor` or `*Minor`) paired with `currencyCode`, governed by `HospitalSettings.minorUnitDigits` (`0`, `2`, or `3`), and formatted in the UI by dividing `amountMinor / (10 ** minorUnitDigits)`.
+2. **Nurse Lab Publishing Default:** `User.permissions.canPublishLabResults` defaults to `false` and may only be granted or revoked by `super_admin`.
+3. **File Attachments Active in v1:** `storedfiles` and `LabOrder.attachmentFileIds` are active for v1 PDF/image lab report uploads.
+4. **Atomic Sequence Numbers:** Human-readable IDs (`MRN-YYYY-NNNN`, `INV-YYYY-NNNN`, etc.) use the atomic `counters` collection.
+5. **Configurable Inpatient & Billing Rules:** `HospitalSettings` stores `currencyCode`, `currencySymbol`, `minorUnitDigits`, `defaultTaxRatePercent`, `requireBedCleaning`, and `allowPartialPaymentDischarge` rather than hardcoding them.
 
 ---
 
-## Unresolved Questions (For Stakeholder Review)
+## Remaining Unresolved Questions
 
-1. **Currency & Decimal Precision:** What currency code (e.g., USD) and tax default should seed data use, and do you prefer decimal `Number` (2 decimal places) or integer cents for `Invoice` / `ServiceCatalog`?
-2. **Counter Collection vs. UUID Short Codes:** Should human-readable IDs (`MRN-2026-0001`, `INV-2026-0001`) use an atomic `counters` collection for sequential numbering, or timestamped unique codes?
-3. **Lab Attachments (`UCR-008`):** Should `storedfiles` and `LabOrder.attachmentFileIds` be implemented in v1, or deferred so v1 labs use structured `results[]` only?
-4. **Bed Cleaning Status:** Upon discharge, should a bed transition to `Cleaning` (requiring a `Nurse`/`Receptionist` toggle to `Available`) or transition immediately to `Available`?
+None — all database design decisions are finalized and ready for implementation upon user approval.
