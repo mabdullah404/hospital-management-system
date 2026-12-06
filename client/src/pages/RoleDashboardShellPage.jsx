@@ -122,11 +122,32 @@ export function RoleDashboardShellPage() {
           </Card>
         )}
 
+        <Card className="border-blue-200 bg-blue-50/40">
+          <CardHeader className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <Users className="h-5 w-5 text-blue-600" />
+                Module 2: Patient Management
+              </CardTitle>
+              <CardDescription className="mt-1">
+                {user?.role === ROLES.PATIENT
+                  ? 'View your MRN, medical background, and update emergency contact details.'
+                  : 'Access role-scoped patient directory, MRN registration, and patient profiles.'}
+              </CardDescription>
+            </div>
+            <Link to={user?.role === ROLES.PATIENT ? '/app/patient/record' : '/app/patients'}>
+              <Button>
+                {user?.role === ROLES.PATIENT ? 'Open My Health Record' : 'Open Patient Directory'}
+              </Button>
+            </Link>
+          </CardHeader>
+        </Card>
+
         <Card>
           <CardHeader>
             <CardTitle>Upcoming Modules in Development Order</CardTitle>
             <CardDescription>
-              Remaining hospital modules (Patients, Doctors, Departments, Appointments, EMR,
+              Remaining hospital modules (Departments, Doctors, Appointments, EMR,
               Prescriptions, Labs, Pharmacy, Billing, Admissions, Reports, and Gemini AI) will be
               built sequentially one approved module at a time.
             </CardDescription>

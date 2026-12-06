@@ -8,6 +8,9 @@ import { LoginPage } from '@/pages/LoginPage';
 import { RegisterPage } from '@/pages/RegisterPage';
 import { RoleDashboardShellPage } from '@/pages/RoleDashboardShellPage';
 import { StaffManagementPage } from '@/pages/admin/StaffManagementPage';
+import { PatientsDirectoryPage } from '@/pages/patients/PatientsDirectoryPage';
+import { PatientDetailPage } from '@/pages/patients/PatientDetailPage';
+import { MyPatientProfilePage } from '@/pages/patients/MyPatientProfilePage';
 import { ProfilePage } from '@/pages/ProfilePage';
 import { UnauthorizedPage } from '@/pages/UnauthorizedPage';
 
@@ -45,8 +48,40 @@ export function App() {
               <Route path="/app/accountant" element={<RoleDashboardShellPage />} />
             </Route>
 
+            <Route
+              element={
+                <RoleRoute
+                  allowedRoles={[
+                    ROLES.SUPER_ADMIN,
+                    ROLES.RECEPTIONIST,
+                    ROLES.DOCTOR,
+                    ROLES.NURSE,
+                    ROLES.ACCOUNTANT,
+                  ]}
+                />
+              }
+            >
+              <Route path="/app/patients" element={<PatientsDirectoryPage />} />
+            </Route>
+
+            <Route
+              element={
+                <RoleRoute
+                  allowedRoles={[
+                    ROLES.RECEPTIONIST,
+                    ROLES.DOCTOR,
+                    ROLES.NURSE,
+                    ROLES.ACCOUNTANT,
+                  ]}
+                />
+              }
+            >
+              <Route path="/app/patients/:id" element={<PatientDetailPage />} />
+            </Route>
+
             <Route element={<RoleRoute allowedRoles={[ROLES.PATIENT]} />}>
               <Route path="/app/patient" element={<RoleDashboardShellPage />} />
+              <Route path="/app/patient/record" element={<MyPatientProfilePage />} />
             </Route>
           </Route>
 

@@ -1,0 +1,318 @@
+import { useCallback, useEffect, useState } from 'react';
+import { HeartPulse, Phone, Save } from 'lucide-react';
+import { patientApi } from '@/services/patientApi';
+import { AppShell } from '@/components/layout/AppShell';
+import { Alert, Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input, Label } from '@/components/ui/input';
+
+function formatDate(iso) {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleDateString(undefined, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  });
+}
+
+export function MyPatientProfilePage() {
+  const [patient, setPatient] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [feedback, setFeedback] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const [contactForm, setContactForm] = useState({
+    phone: '',
+    line1: '',
+    city: '',
+    state: '',
+    postalCode: '',
+    emergencyName: '',
+    emergencyRelationship: '',
+    emergencyPhone: '',
+  });
+
+  const loadProfile = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await patientApi.getMyPatientProfile();
+      const record = res.data?.patient;
+      setPatient(record);
+      setContactForm({
+        phone: record?.phone || '',
+        line1: record?.address?.line1 || '',
+        city: record?.address?.city || '',
+        state: record?.address?.state || '',
+        postalCode: record?.address?.postalCode || '',
+        emergencyName: record?.emergencyContact?.name || '',
+        emergencyRelationship: record?.emergencyContact?.relationship || '',
+        emergencyPhone: record?.emergencyContact?.phone || '',
+      });
+    } catch (err) {
+      setError(err.message || 'Unable to load your patient health profile.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadProfile();
+  }, [loadProfile]);
+
+  async function handleSave(event) {
+    event.preventDefault();
+    setFeedback('');
+    setError('');
+    setSubmitting(true);
+
+    try {
+      const res = await patientApi.updateMyPatientProfile({
+        phone: contactForm.phone.trim(),
+        address: {
+          line1: contactForm.line1.trim(),
+          city: contactForm.city.trim(),
+          state: contactForm.state.trim(),
+          postalCode: contactForm.postalCode.trim(),
+        },
+        emergencyContact: {
+          name: contactForm.emergencyName.trim(),
+          relationship: contactForm.emergencyRelationship.trim(),
+          phone: contactForm.emergencyPhone.trim(),
+        },
+      });
+      setPatient(res.data?.patient || patient);
+      setFeedback('Your contact and emergency details have been saved.');
+    } catch (err) {
+      setError(err.details?.[0]?.message || err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <AppShell>
+      <div className="space-y-6">
+        <div>
+          <h1 className="font-display text-2xl font-semibold text-slate-900">
+            My Health Record
+          </h1>
+          <p className="mt-1 text-sm text-slate-600">
+            Review your medical record number and keep your contact &amp; emergency details up to
+            date.
+          </p>
+        </div>
+
+        {loading && (
+          <Card>
+            <CardContent className="py-12 text-center text-sm text-slate-500">
+              Loading your health record...
+            </CardContent>
+          </Card>
+        )}
+
+        {!loading && error && !patient && (
+          <Alert tone="amber" className="flex items-center justify-between gap-4">
+            <span>{error} Contact the reception desk to link your MRN profile.</span>
+            <Button size="sm" variant="outline" onClick={loadProfile}>
+              Retry
+            </Button>
+          </Alert>
+        )}
+
+        {!loading && patient && (
+          <>
+            {feedback && <Alert tone="emerald">{feedback}</Alert>}
+            {error && <Alert tone="rose">{error}</Alert>}
+
+            <div className="grid gap-6 lg:grid-cols-3">
+              <Card className="lg:col-span-1">
+                <CardHeader>
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="flex items-center gap-2 text-base">
+                      <HeartPulse className="h-4 w-4 text-blue-600" />
+                      Clinical Identity
+                    </CardTitle>
+                    <Badge tone="blue" className="font-mono">
+                      {patient.mrn}
+                    </Badge>
+                  </div>
+                  <CardDescription>Managed by hospital clinical staff</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-2.5 text-sm">
+                  <div className="flex justify-between border-b border-slate-100 pb-2">
+                    <span className="text-slate-500">Patient</span>
+                    <span className="font-medium text-slate-900">
+                      {patient.firstName} {patient.lastName}
+                    </span>
+                  </div>
+                  <div className="flex justify-between border-b border-slate-100 pb-2">
+                    <span className="text-slate-500">DOB</span>
+                    <span className="text-slate-900">{formatDate(patient.dateOfBirth)}</span>
+                  </div>
+                  <div className="flex justify-between border-b border-slate-100 pb-2">
+                    <span className="text-slate-500">Gender</span>
+                    <span className="capitalize text-slate-900">
+                      {String(patient.gender || '—').replace(/_/g, ' ')}
+                    </span>
+                  </div>
+                  <div className="flex justify-between border-b border-slate-100 pb-2">
+                    <span className="text-slate-500">Blood Group</span>
+                    <Badge tone="slate">{patient.bloodGroup || 'Unknown'}</Badge>
+                  </div>
+                  <div>
+                    <p className="mb-1 text-xs font-semibold uppercase text-slate-500">Allergies</p>
+                    {(patient.allergies || []).length === 0 ? (
+                      <p className="text-xs text-slate-500">None recorded</p>
+                    ) : (
+                      <div className="flex flex-wrap gap-1.5">
+                        {patient.allergies.map((a, idx) => (
+                          <Badge key={idx} tone="rose">
+                            {a.substance} ({a.severity})
+                          </Badge>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <div className="border-t border-slate-100 pt-2">
+                    <p className="mb-1 text-xs font-semibold uppercase text-slate-500">
+                      Chronic Conditions
+                    </p>
+                    {(patient.chronicConditions || []).length === 0 ? (
+                      <p className="text-xs text-slate-500">None recorded</p>
+                    ) : (
+                      <div className="flex flex-wrap gap-1.5">
+                        {patient.chronicConditions.map((condition, idx) => (
+                          <Badge key={`${condition}-${idx}`} tone="slate">
+                            {condition}
+                          </Badge>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="lg:col-span-2">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <Phone className="h-4 w-4 text-blue-600" />
+                    Update Contact &amp; Emergency Details
+                  </CardTitle>
+                  <CardDescription>
+                    Only phone, residential address, and emergency contact may be edited here.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <form onSubmit={handleSave} className="space-y-4">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="self-phone">Phone number</Label>
+                      <Input
+                        id="self-phone"
+                        required
+                        value={contactForm.phone}
+                        onChange={(e) =>
+                          setContactForm((prev) => ({ ...prev, phone: e.target.value }))
+                        }
+                      />
+                    </div>
+
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="space-y-1.5 sm:col-span-2">
+                        <Label htmlFor="self-line1">Address line</Label>
+                        <Input
+                          id="self-line1"
+                          value={contactForm.line1}
+                          onChange={(e) =>
+                            setContactForm((prev) => ({ ...prev, line1: e.target.value }))
+                          }
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="self-city">City</Label>
+                        <Input
+                          id="self-city"
+                          value={contactForm.city}
+                          onChange={(e) =>
+                            setContactForm((prev) => ({ ...prev, city: e.target.value }))
+                          }
+                        />
+                      </div>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="space-y-1.5">
+                          <Label htmlFor="self-state">State</Label>
+                          <Input
+                            id="self-state"
+                            value={contactForm.state}
+                            onChange={(e) =>
+                              setContactForm((prev) => ({ ...prev, state: e.target.value }))
+                            }
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="self-postal">Postal code</Label>
+                          <Input
+                            id="self-postal"
+                            value={contactForm.postalCode}
+                            onChange={(e) =>
+                              setContactForm((prev) => ({ ...prev, postalCode: e.target.value }))
+                            }
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="grid gap-3 border-t border-slate-100 pt-3 sm:grid-cols-3">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="self-em-name">Emergency contact</Label>
+                        <Input
+                          id="self-em-name"
+                          value={contactForm.emergencyName}
+                          onChange={(e) =>
+                            setContactForm((prev) => ({ ...prev, emergencyName: e.target.value }))
+                          }
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="self-em-rel">Relationship</Label>
+                        <Input
+                          id="self-em-rel"
+                          value={contactForm.emergencyRelationship}
+                          onChange={(e) =>
+                            setContactForm((prev) => ({
+                              ...prev,
+                              emergencyRelationship: e.target.value,
+                            }))
+                          }
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="self-em-phone">Emergency phone</Label>
+                        <Input
+                          id="self-em-phone"
+                          value={contactForm.emergencyPhone}
+                          onChange={(e) =>
+                            setContactForm((prev) => ({ ...prev, emergencyPhone: e.target.value }))
+                          }
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex justify-end">
+                      <Button type="submit" disabled={submitting}>
+                        <Save className="h-4 w-4" />
+                        {submitting ? 'Saving...' : 'Save Contact Profile'}
+                      </Button>
+                    </div>
+                  </form>
+                </CardContent>
+              </Card>
+            </div>
+          </>
+        )}
+      </div>
+    </AppShell>
+  );
+}

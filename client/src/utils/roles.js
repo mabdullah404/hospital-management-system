@@ -66,6 +66,7 @@ export function getSidebarItemsForRole(role) {
     return [
       { label: 'Overview', to: '/app/admin', implemented: true, exact: true },
       { label: 'Staff & Roles', to: '/app/admin/users', implemented: true, exact: false },
+      { label: 'Patients', to: '/app/patients', implemented: true, exact: false },
       { label: 'Departments', to: home, implemented: false, exact: true },
       { label: 'Service Catalog', to: home, implemented: false, exact: true },
       { label: 'Audit Logs', to: home, implemented: false, exact: true },
@@ -74,20 +75,45 @@ export function getSidebarItemsForRole(role) {
   }
 
   const roleSections = {
-    [ROLES.DOCTOR]: ['Dashboard', 'My Appointments', 'Patient EMR', 'Prescriptions', 'Lab Orders'],
-    [ROLES.RECEPTIONIST]: ['Front Desk', 'Patients', 'Appointments', 'Front-Desk Billing'],
-    [ROLES.NURSE]: ['Triage & Ward', 'Triage Queue', 'Lab Samples', 'Inpatient Wards'],
-    [ROLES.ACCOUNTANT]: ['Finance Home', 'Invoices', 'Payments Ledger', 'Financial Reports'],
-    [ROLES.PATIENT]: ['My Health Home', 'My Appointments', 'Prescriptions', 'Lab Reports', 'My Billing'],
+    [ROLES.DOCTOR]: [
+      { label: 'Dashboard', to: home, implemented: true, exact: true },
+      { label: 'Patients', to: '/app/patients', implemented: true, exact: false },
+      { label: 'My Appointments', to: home, implemented: false, exact: true },
+      { label: 'Patient EMR', to: home, implemented: false, exact: true },
+      { label: 'Prescriptions', to: home, implemented: false, exact: true },
+      { label: 'Lab Orders', to: home, implemented: false, exact: true },
+    ],
+    [ROLES.RECEPTIONIST]: [
+      { label: 'Front Desk', to: home, implemented: true, exact: true },
+      { label: 'Patients', to: '/app/patients', implemented: true, exact: false },
+      { label: 'Appointments', to: home, implemented: false, exact: true },
+      { label: 'Front-Desk Billing', to: home, implemented: false, exact: true },
+    ],
+    [ROLES.NURSE]: [
+      { label: 'Triage & Ward', to: home, implemented: true, exact: true },
+      { label: 'Patients', to: '/app/patients', implemented: true, exact: false },
+      { label: 'Triage Queue', to: home, implemented: false, exact: true },
+      { label: 'Lab Samples', to: home, implemented: false, exact: true },
+      { label: 'Inpatient Wards', to: home, implemented: false, exact: true },
+    ],
+    [ROLES.ACCOUNTANT]: [
+      { label: 'Finance Home', to: home, implemented: true, exact: true },
+      { label: 'Patients', to: '/app/patients', implemented: true, exact: false },
+      { label: 'Invoices', to: home, implemented: false, exact: true },
+      { label: 'Payments Ledger', to: home, implemented: false, exact: true },
+      { label: 'Financial Reports', to: home, implemented: false, exact: true },
+    ],
+    [ROLES.PATIENT]: [
+      { label: 'My Health Home', to: home, implemented: true, exact: true },
+      { label: 'My Health Record', to: '/app/patient/record', implemented: true, exact: true },
+      { label: 'My Appointments', to: home, implemented: false, exact: true },
+      { label: 'Prescriptions', to: home, implemented: false, exact: true },
+      { label: 'Lab Reports', to: home, implemented: false, exact: true },
+      { label: 'My Billing', to: home, implemented: false, exact: true },
+    ],
   };
 
-  const labels = roleSections[role] || ['Dashboard'];
-  const items = labels.map((label, idx) => ({
-    label,
-    to: home,
-    implemented: idx === 0,
-    exact: true,
-  }));
+  const items = [...(roleSections[role] || [{ label: 'Dashboard', to: home, implemented: true, exact: true }])];
 
   items.push({ label: 'My Profile & Security', to: '/app/profile', implemented: true, exact: true });
   return items;
