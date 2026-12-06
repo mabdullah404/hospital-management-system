@@ -1,0 +1,57 @@
+import { z } from 'zod';
+
+// .strict() rejects unexpected privilege-escalation fields such as role or isActive
+export const registerSchema = z
+  .object({
+    fullName: z
+      .string({ required_error: 'Full name is required' })
+      .trim()
+      .min(2, 'Full name must be at least 2 characters')
+      .max(100, 'Full name cannot exceed 100 characters'),
+    email: z
+      .string({ required_error: 'Email is required' })
+      .trim()
+      .email('Please provide a valid email address'),
+    password: z
+      .string({ required_error: 'Password is required' })
+      .min(8, 'Password must be at least 8 characters')
+      .max(128, 'Password cannot exceed 128 characters')
+      .regex(/[A-Za-z]/, 'Password must contain at least one letter')
+      .regex(/\d/, 'Password must contain at least one number'),
+    phone: z.string().trim().max(30).optional(),
+  })
+  .strict();
+
+export const loginSchema = z
+  .object({
+    email: z
+      .string({ required_error: 'Email is required' })
+      .trim()
+      .email('Please provide a valid email address'),
+    password: z.string({ required_error: 'Password is required' }).min(1, 'Password is required'),
+  })
+  .strict();
+
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z
+      .string({ required_error: 'Current password is required' })
+      .min(1, 'Current password is required'),
+    newPassword: z
+      .string({ required_error: 'New password is required' })
+      .min(8, 'New password must be at least 8 characters')
+      .max(128, 'New password cannot exceed 128 characters')
+      .regex(/[A-Za-z]/, 'New password must contain at least one letter')
+      .regex(/\d/, 'New password must contain at least one number'),
+  })
+  .strict();
+
+export const updateProfileSchema = z
+  .object({
+    fullName: z.string().trim().min(2).max(100).optional(),
+    phone: z.string().trim().max(30).nullable().optional(),
+  })
+  .strict()
+  .refine((data) => data.fullName !== undefined || data.phone !== undefined, {
+    message: 'Provide at least one profile field to update',
+  });

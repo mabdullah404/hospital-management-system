@@ -1,0 +1,138 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ShieldCheck, UserCheck, Users } from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
+import { authApi } from '@/services/authApi';
+import { ROLE_META, ROLES } from '@/utils/roles';
+import { AppShell } from '@/components/layout/AppShell';
+import { Alert, Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+
+export function RoleDashboardShellPage() {
+  const { user } = useAuth();
+  const [probeStatus, setProbeStatus] = useState({ loading: true, message: '', error: '' });
+  const roleMeta = ROLE_META[user?.role] || {
+    label: user?.role,
+    probePath: '/protected/dashboard',
+    description: 'Authenticated MediCare HMS workspace.',
+  };
+
+  useEffect(() => {
+    let active = true;
+
+    async function verifyRoleRoute() {
+      setProbeStatus({ loading: true, message: '', error: '' });
+      try {
+        const res = await authApi.probeProtectedRoute(roleMeta.probePath);
+        if (active) {
+          setProbeStatus({
+            loading: false,
+            message: res.message || 'Role authorization verified',
+            error: '',
+          });
+        }
+      } catch (err) {
+        if (active) {
+          setProbeStatus({ loading: false, message: '', error: err.message });
+        }
+      }
+    }
+
+    verifyRoleRoute();
+    return () => {
+      active = false;
+    };
+  }, [roleMeta.probePath]);
+
+  return (
+    <AppShell>
+      <div className="space-y-6">
+        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+          <div>
+            <h1 className="font-display text-2xl font-semibold text-slate-900">
+              {roleMeta.label} Workspace
+            </h1>
+            <p className="mt-1 text-sm text-slate-600">{roleMeta.description}</p>
+          </div>
+          <Badge tone="emerald">RBAC &amp; Cookie Auth Verified</Badge>
+        </div>
+
+        <div className="grid gap-6 md:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <UserCheck className="h-5 w-5 text-blue-600" />
+                <CardTitle>Authenticated Session</CardTitle>
+              </div>
+              <CardDescription>Hydrated from GET /api/v1/auth/me via HttpOnly cookie.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2 text-sm">
+              <div className="flex justify-between border-b border-slate-100 py-1.5">
+                <span className="text-slate-500">Full Name</span>
+                <span className="font-medium text-slate-900">{user?.fullName}</span>
+              </div>
+              <div className="flex justify-between border-b border-slate-100 py-1.5">
+                <span className="text-slate-500">Email</span>
+                <span className="font-mono text-xs text-slate-900">{user?.email}</span>
+              </div>
+              <div className="flex justify-between py-1.5">
+                <span className="text-slate-500">Assigned Role</span>
+                <Badge tone="blue">{user?.role}</Badge>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="h-5 w-5 text-blue-600" />
+                <CardTitle>Server RBAC Route Check</CardTitle>
+              </div>
+              <CardDescription>
+                Live check against <code className="font-mono text-xs">{roleMeta.probePath}</code>
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {probeStatus.loading && (
+                <p className="text-sm text-slate-500">Verifying server role authorization...</p>
+              )}
+              {probeStatus.message && <Alert tone="emerald">{probeStatus.message}</Alert>}
+              {probeStatus.error && <Alert tone="rose">{probeStatus.error}</Alert>}
+            </CardContent>
+          </Card>
+        </div>
+
+        {user?.role === ROLES.SUPER_ADMIN && (
+          <Card className="border-blue-200 bg-blue-50/40">
+            <CardHeader className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+              <div>
+                <CardTitle className="flex items-center gap-2">
+                  <Users className="h-5 w-5 text-blue-600" />
+                  Module 1: User &amp; Staff Management
+                </CardTitle>
+                <CardDescription className="mt-1">
+                  Create staff accounts, assign canonical roles, and activate or deactivate users.
+                </CardDescription>
+              </div>
+              <Link to="/app/admin/users">
+                <Button>Open Staff &amp; Role Directory</Button>
+              </Link>
+            </CardHeader>
+          </Card>
+        )}
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Upcoming Modules in Development Order</CardTitle>
+            <CardDescription>
+              Remaining hospital modules (Patients, Doctors, Departments, Appointments, EMR,
+              Prescriptions, Labs, Pharmacy, Billing, Admissions, Reports, and Gemini AI) will be
+              built sequentially one approved module at a time.
+            </CardDescription>
+          </CardHeader>
+        </Card>
+      </div>
+    </AppShell>
+  );
+}

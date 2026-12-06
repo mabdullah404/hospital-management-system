@@ -1,0 +1,1131 @@
+openapi: 3.0.3
+info:
+  title: MediCare HMS REST API
+  version: 1.0.0-draft
+  description: >
+    Draft OpenAPI 3.0.3 specification for MediCare HMS (AI-Powered Hospital Management System).
+    Uses JWT authentication stored exclusively in an HttpOnly cookie (`medicare_token`),
+    6-role RBAC (`super_admin`, `doctor`, `receptionist`, `nurse`, `accountant`, `patient`),
+    and server-side Google Gemini API integration.
+servers:
+  - url: http://localhost:5000/api/v1
+    description: Local Development API Server
+
+tags:
+  - name: Authentication
+  - name: Users
+  - name: Patients
+  - name: Doctors
+  - name: Departments
+  - name: Appointments
+  - name: Medical Records
+  - name: Prescriptions
+  - name: Laboratory
+  - name: Pharmacy
+  - name: Billing & Payments
+  - name: AI Assistant
+  - name: Reports
+
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: medicare_token
+      description: HttpOnly, SameSite JWT session cookie issued on login.
+
+  schemas:
+    RoleEnum:
+      type: string
+      enum: [super_admin, doctor, receptionist, nurse, accountant, patient]
+
+    PaginationMeta:
+      type: object
+      properties:
+        page: { type: integer, example: 1 }
+        limit: { type: integer, example: 20 }
+        total: { type: integer, example: 45 }
+        totalPages: { type: integer, example: 3 }
+
+    StandardSuccess:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, example: true }
+        message: { type: string }
+        data: { type: object }
+        meta: { $ref: '#/components/schemas/PaginationMeta' }
+
+    StandardError:
+      type: object
+      required: [success, error]
+      properties:
+        success: { type: boolean, example: false }
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string, example: FORBIDDEN }
+            message: { type: string, example: You do not have permission to perform this action. }
+            details:
+              type: array
+              items: { type: object }
+        requestId: { type: string, example: req_8f91a2c0 }
+
+  responses:
+    BadRequest:
+      description: Validation or malformed ObjectId error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/StandardError' }
+    Unauthorized:
+      description: Missing, expired, or revoked HttpOnly JWT cookie
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/StandardError' }
+    Forbidden:
+      description: Insufficient role permissions or record ownership failure
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/StandardError' }
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/StandardError' }
+    Conflict:
+      description: Business conflict (duplicate key, slot/bed conflict, invalid state transition)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/StandardError' }
+    TooManyRequests:
+      description: Rate limit exceeded
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/StandardError' }
+    ServiceUnavailable:
+      description: External AI provider unavailable or timed out
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/StandardError' }
+
+security:
+  - cookieAuth: []
+
+paths:
+  # 1. Authentication
+  /auth/login:
+    post:
+      tags: [Authentication]
+      summary: Authenticate user and issue HttpOnly JWT cookie
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, format: password }
+      responses:
+        '200': { description: Authenticated; Set-Cookie header issued, content: { application/json: { schema: { $ref: '#/components/schemas/StandardSuccess' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /auth/register:
+    post:
+      tags: [Authentication]
+      summary: Provisional patient self-registration (hardcoded patient role)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fullName, email, password, phone, dateOfBirth, gender]
+              properties:
+                fullName: { type: string }
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8 }
+                phone: { type: string }
+                dateOfBirth: { type: string, format: date }
+                gender: { type: string, enum: [male, female, other, prefer_not_to_say] }
+      responses:
+        '201': { description: Patient account created, content: { application/json: { schema: { $ref: '#/components/schemas/StandardSuccess' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /auth/logout:
+    post:
+      tags: [Authentication]
+      summary: Clear HttpOnly JWT cookie
+      responses:
+        '200': { description: Logged out, content: { application/json: { schema: { $ref: '#/components/schemas/StandardSuccess' } } } }
+
+  /auth/me:
+    get:
+      tags: [Authentication]
+      summary: Get current authenticated user safe profile
+      responses:
+        '200': { description: Authenticated user profile, content: { application/json: { schema: { $ref: '#/components/schemas/StandardSuccess' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /auth/change-password:
+    patch:
+      tags: [Authentication]
+      summary: Change current user password and rotate tokenVersion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currentPassword, newPassword]
+              properties:
+                currentPassword: { type: string }
+                newPassword: { type: string, minLength: 8 }
+      responses:
+        '200': { description: Password updated, content: { application/json: { schema: { $ref: '#/components/schemas/StandardSuccess' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  # 2. Users
+  /users:
+    get:
+      tags: [Users]
+      summary: List users (super_admin)
+      parameters:
+        - { name: role, in: query, schema: { $ref: '#/components/schemas/RoleEnum' } }
+        - { name: isActive, in: query, schema: { type: boolean } }
+        - { name: search, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer, default: 1 } }
+        - { name: limit, in: query, schema: { type: integer, default: 20 } }
+      responses:
+        '200': { description: Paginated users list, content: { application/json: { schema: { $ref: '#/components/schemas/StandardSuccess' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Users]
+      summary: Create staff/user account (super_admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fullName, email, password, role]
+              properties:
+                fullName: { type: string }
+                email: { type: string, format: email }
+                password: { type: string, minLength: 8 }
+                role: { $ref: '#/components/schemas/RoleEnum' }
+                phone: { type: string }
+                doctorProfile: { type: object }
+      responses:
+        '201': { description: User created, content: { application/json: { schema: { $ref: '#/components/schemas/StandardSuccess' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /users/me:
+    patch:
+      tags: [Users]
+      summary: Update own safe profile fields (role changes blocked)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fullName: { type: string }
+                phone: { type: string }
+      responses:
+        '200': { description: Profile updated, content: { application/json: { schema: { $ref: '#/components/schemas/StandardSuccess' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /users/{id}:
+    get:
+      tags: [Users]
+      summary: Get user by ID (super_admin)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: User details, content: { application/json: { schema: { $ref: '#/components/schemas/StandardSuccess' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /users/{id}/role:
+    patch:
+      tags: [Users]
+      summary: Assign or change user role (super_admin)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role: { $ref: '#/components/schemas/RoleEnum' }
+      responses:
+        '200': { description: Role updated and session invalidated, content: { application/json: { schema: { $ref: '#/components/schemas/StandardSuccess' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /users/{id}/status:
+    patch:
+      tags: [Users]
+      summary: Activate or deactivate user account (super_admin)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [isActive]
+              properties:
+                isActive: { type: boolean }
+      responses:
+        '200': { description: Status updated, content: { application/json: { schema: { $ref: '#/components/schemas/StandardSuccess' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  # 3. Patients
+  /patients:
+    get:
+      tags: [Patients]
+      summary: Search/list patients with role-masked projections
+      parameters:
+        - { name: search, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer, default: 1 } }
+        - { name: limit, in: query, schema: { type: integer, default: 20 } }
+      responses:
+        '200': { description: Paginated patient list, content: { application/json: { schema: { $ref: '#/components/schemas/StandardSuccess' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Patients]
+      summary: Register patient (receptionist, super_admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [firstName, lastName, dateOfBirth, gender, phone]
+              properties:
+                firstName: { type: string }
+                lastName: { type: string }
+                dateOfBirth: { type: string, format: date }
+                gender: { type: string, enum: [male, female, other, prefer_not_to_say] }
+                phone: { type: string }
+                email: { type: string, format: email }
+                bloodGroup: { type: string }
+      responses:
+        '201': { description: Patient registered with MRN, content: { application/json: { schema: { $ref: '#/components/schemas/StandardSuccess' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /patients/me:
+    get:
+      tags: [Patients]
+      summary: Get authenticated patient's own profile
+      responses:
+        '200': { description: Own patient profile }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    patch:
+      tags: [Patients]
+      summary: Update own patient contact/emergency info
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                phone: { type: string }
+                address: { type: object }
+                emergencyContact: { type: object }
+      responses:
+        '200': { description: Updated patient contact }
+
+  /patients/{id}:
+    get:
+      tags: [Patients]
+      summary: Get role-projected patient details
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Patient details }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Patients]
+      summary: Update demographics (receptionist) or allergies/conditions (doctor, nurse)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Patient updated }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /patients/{id}/emr:
+    get:
+      tags: [Patients]
+      summary: Get consolidated patient EMR (doctor, nurse, own patient)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Consolidated clinical EMR }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  # 4. Doctors & 5. Departments
+  /doctors:
+    get:
+      tags: [Doctors]
+      summary: List active doctors
+      responses:
+        '200': { description: Doctor directory }
+
+  /doctors/{id}:
+    get:
+      tags: [Doctors]
+      summary: Get doctor profile and schedule
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Doctor profile }
+
+  /doctors/{id}/schedule:
+    put:
+      tags: [Doctors]
+      summary: Update doctor weekly availability schedule
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [slotDurationMinutes, weeklySchedule]
+              properties:
+                slotDurationMinutes: { type: integer, minimum: 10, maximum: 120 }
+                weeklySchedule: { type: array, items: { type: object } }
+      responses:
+        '200': { description: Schedule updated }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /doctors/{id}/availability:
+    get:
+      tags: [Doctors]
+      summary: Get open booking slots for a specific date
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: date, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        '200': { description: Available time slots }
+
+  /departments:
+    get:
+      tags: [Departments]
+      summary: List departments
+      responses:
+        '200': { description: Department list }
+    post:
+      tags: [Departments]
+      summary: Create department (super_admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, name]
+              properties:
+                code: { type: string }
+                name: { type: string }
+                description: { type: string }
+      responses:
+        '201': { description: Department created }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /departments/{id}:
+    patch:
+      tags: [Departments]
+      summary: Update or soft-archive department (super_admin)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Department updated }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  # 6. Appointments
+  /appointments:
+    get:
+      tags: [Appointments]
+      summary: List appointments scoped by caller role
+      responses:
+        '200': { description: Appointment list }
+    post:
+      tags: [Appointments]
+      summary: Book conflict-free appointment (receptionist, patient)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [doctorId, scheduledStart, scheduledEnd, visitType]
+              properties:
+                patientId: { type: string }
+                doctorId: { type: string }
+                scheduledStart: { type: string, format: date-time }
+                scheduledEnd: { type: string, format: date-time }
+                visitType: { type: string, enum: [new_consultation, follow_up, emergency, routine_checkup] }
+                reason: { type: string }
+      responses:
+        '201': { description: Appointment booked }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /appointments/{id}:
+    get:
+      tags: [Appointments]
+      summary: Get appointment details
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Appointment details }
+    patch:
+      tags: [Appointments]
+      summary: Reschedule Scheduled appointment
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Rescheduled }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /appointments/{id}/status:
+    patch:
+      tags: [Appointments]
+      summary: Transition appointment lifecycle state
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [Checked_In, In_Triage, Ready_For_Doctor, In_Consultation, Completed, Cancelled, No_Show]
+                cancellationReason: { type: string }
+      responses:
+        '200': { description: Status updated }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  # 7. Medical Records (Vitals, Encounters, Admissions)
+  /vitals:
+    post:
+      tags: [Medical Records]
+      summary: Capture patient vital signs (nurse, doctor)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '201': { description: Vitals recorded }
+
+  /patients/{patientId}/vitals:
+    get:
+      tags: [Medical Records]
+      summary: List patient vitals history
+      parameters:
+        - { name: patientId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Vitals history }
+
+  /encounters:
+    get:
+      tags: [Medical Records]
+      summary: List clinical encounters
+      responses:
+        '200': { description: Encounters list }
+    post:
+      tags: [Medical Records]
+      summary: Create draft clinical encounter (doctor)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '201': { description: Draft encounter created }
+
+  /encounters/{id}:
+    get:
+      tags: [Medical Records]
+      summary: Get encounter details
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Encounter details }
+    patch:
+      tags: [Medical Records]
+      summary: Update draft encounter (authoring doctor only)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Draft updated }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /encounters/{id}/finalize:
+    patch:
+      tags: [Medical Records]
+      summary: Finalize and lock clinical encounter (authoring doctor)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Encounter finalized }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /encounters/{id}/addendums:
+    post:
+      tags: [Medical Records]
+      summary: Append immutable addendum to finalized encounter (doctor)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [note]
+              properties:
+                note: { type: string }
+      responses:
+        '201': { description: Addendum appended }
+
+  /wards/beds:
+    get:
+      tags: [Medical Records]
+      summary: View wards and live bed availability
+      responses:
+        '200': { description: Ward and bed board }
+
+  /admissions:
+    get:
+      tags: [Medical Records]
+      summary: List inpatient admissions
+      responses:
+        '200': { description: Admissions list }
+    post:
+      tags: [Medical Records]
+      summary: Order inpatient admission (doctor)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '201': { description: Admission ordered }
+
+  /admissions/{id}/admit:
+    patch:
+      tags: [Medical Records]
+      summary: Assign bed and admit patient (receptionist, nurse)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [bedId]
+              properties:
+                bedId: { type: string }
+      responses:
+        '200': { description: Bed assigned atomically }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /admissions/{id}/transfer-bed:
+    patch:
+      tags: [Medical Records]
+      summary: Transfer inpatient to another bed (nurse, receptionist)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [newBedId, reason]
+              properties:
+                newBedId: { type: string }
+                reason: { type: string }
+      responses:
+        '200': { description: Bed transferred }
+
+  /admissions/{id}/discharge-initiate:
+    patch:
+      tags: [Medical Records]
+      summary: Initiate inpatient discharge with summary (doctor)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [dischargeSummary]
+              properties:
+                dischargeSummary: { type: string }
+      responses:
+        '200': { description: Discharge initiated }
+
+  /admissions/{id}/nursing-clear:
+    patch:
+      tags: [Medical Records]
+      summary: Complete nursing discharge checklist (nurse)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Nursing clearance recorded }
+
+  /admissions/{id}/billing-clear:
+    patch:
+      tags: [Medical Records]
+      summary: Grant inpatient billing discharge clearance (accountant)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Billing clearance granted }
+
+  /admissions/{id}/discharge:
+    patch:
+      tags: [Medical Records]
+      summary: Finalize inpatient discharge and release bed (receptionist, nurse)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Patient discharged }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  # 8. Prescriptions
+  /prescriptions:
+    get:
+      tags: [Prescriptions]
+      summary: List prescriptions scoped by role
+      responses:
+        '200': { description: Prescriptions list }
+    post:
+      tags: [Prescriptions]
+      summary: Create digital prescription (doctor)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '201': { description: Prescription created }
+
+  /prescriptions/{id}:
+    get:
+      tags: [Prescriptions]
+      summary: Get prescription detail
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Prescription detail }
+    patch:
+      tags: [Prescriptions]
+      summary: Edit draft prescription (authoring doctor)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Updated }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /prescriptions/{id}/finalize:
+    patch:
+      tags: [Prescriptions]
+      summary: Finalize and lock prescription (authoring doctor)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Finalized }
+
+  # 9. Laboratory
+  /labs:
+    get:
+      tags: [Laboratory]
+      summary: List lab orders (patient sees own Published only)
+      responses:
+        '200': { description: Lab orders list }
+    post:
+      tags: [Laboratory]
+      summary: Order diagnostic lab test (doctor)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '201': { description: Lab test ordered }
+
+  /labs/{id}:
+    get:
+      tags: [Laboratory]
+      summary: Get lab order and results
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Lab order detail }
+
+  /labs/{id}/status:
+    patch:
+      tags: [Laboratory]
+      summary: Update lab sample/processing status
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [Sample_Collected, In_Progress, Cancelled] }
+      responses:
+        '200': { description: Lab status updated }
+
+  /labs/{id}/results:
+    patch:
+      tags: [Laboratory]
+      summary: Enter and publish lab results (provisional actor per UCR-009)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Results saved/published }
+
+  # 10. Pharmacy (Provisional)
+  /pharmacy/medications:
+    get:
+      tags: [Pharmacy]
+      summary: List medication catalog & stock (provisional)
+      responses:
+        '200': { description: Medications list }
+    post:
+      tags: [Pharmacy]
+      summary: Add medication catalog item (super_admin, provisional)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '201': { description: Medication added }
+
+  /pharmacy/medications/{id}/stock:
+    patch:
+      tags: [Pharmacy]
+      summary: Adjust medication stock (super_admin, nurse, provisional)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [delta, reason]
+              properties:
+                delta: { type: integer }
+                reason: { type: string }
+      responses:
+        '200': { description: Stock adjusted }
+
+  /pharmacy/dispense-queue:
+    get:
+      tags: [Pharmacy]
+      summary: List finalized prescriptions awaiting dispensing (nurse, doctor, provisional)
+      responses:
+        '200': { description: Dispense queue }
+
+  /pharmacy/prescriptions/{id}/dispense:
+    patch:
+      tags: [Pharmacy]
+      summary: Mark prescription dispensed and decrement stock (nurse, doctor, provisional)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Dispensed }
+
+  # 11. Billing & Payments
+  /services:
+    get:
+      tags: [Billing & Payments]
+      summary: List service/fee catalog
+      responses:
+        '200': { description: Service catalog }
+    post:
+      tags: [Billing & Payments]
+      summary: Create service catalog item (super_admin, accountant)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '201': { description: Service item created }
+
+  /invoices:
+    get:
+      tags: [Billing & Payments]
+      summary: List invoices (clinical PHI stripped)
+      responses:
+        '200': { description: Paginated invoices }
+    post:
+      tags: [Billing & Payments]
+      summary: Generate invoice using server-authoritative catalog prices
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '201': { description: Invoice generated }
+
+  /invoices/{id}:
+    get:
+      tags: [Billing & Payments]
+      summary: Get invoice and payment transactions
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Invoice detail }
+    patch:
+      tags: [Billing & Payments]
+      summary: Update Draft invoice or apply discount (accountant)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Draft invoice updated }
+
+  /invoices/{id}/issue:
+    patch:
+      tags: [Billing & Payments]
+      summary: Transition Draft invoice to Issued_Unpaid (accountant)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Invoice issued }
+
+  /invoices/{id}/payments:
+    post:
+      tags: [Billing & Payments]
+      summary: Record simulated payment (receptionist, accountant)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount, method]
+              properties:
+                amount: { type: number, exclusiveMinimum: 0 }
+                method: { type: string, enum: [Cash, Card_Sim, Insurance_Sim] }
+                notes: { type: string }
+      responses:
+        '201': { description: Payment recorded }
+
+  /invoices/{id}/void:
+    patch:
+      tags: [Billing & Payments]
+      summary: Void unpaid/draft invoice with reason (accountant)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 5 }
+      responses:
+        '200': { description: Invoice voided }
+
+  /invoices/{id}/refund:
+    post:
+      tags: [Billing & Payments]
+      summary: Issue simulated refund with reason (accountant)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 5 }
+                amount: { type: number }
+      responses:
+        '200': { description: Simulated refund recorded }
+
+  # 12. AI Assistant (Google Gemini)
+  /ai/clinical-summary:
+    post:
+      tags: [AI Assistant]
+      summary: Summarize patient clinical history via Gemini (doctor)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [patientId]
+              properties:
+                patientId: { type: string }
+                encounterLimit: { type: integer, minimum: 1, maximum: 10, default: 5 }
+      responses:
+        '200': { description: Assistive clinical summary with disclaimer }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  /ai/explain-report:
+    post:
+      tags: [AI Assistant]
+      summary: Plain-language explanation of lab report or prescription (patient, doctor)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [resourceType, resourceId]
+              properties:
+                resourceType: { type: string, enum: [lab_order, prescription] }
+                resourceId: { type: string }
+      responses:
+        '200': { description: Assistive explanation with disclaimer }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  /ai/intake-prescreen:
+    post:
+      tags: [AI Assistant]
+      summary: Non-diagnostic symptom intake pre-screening (patient, receptionist)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [symptoms]
+              properties:
+                symptoms: { type: string, minLength: 10, maxLength: 1000 }
+                duration: { type: string }
+                severity: { type: string, enum: [mild, moderate, severe] }
+      responses:
+        '200': { description: Structured intake notes with disclaimer }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  # 13. Reports
+  /reports/admin-overview:
+    get:
+      tags: [Reports]
+      summary: Non-PHI facility operational overview (super_admin)
+      responses:
+        '200': { description: Aggregate dashboard counts }
+
+  /reports/financial:
+    get:
+      tags: [Reports]
+      summary: Financial revenue & reconciliation report (accountant, super_admin summary)
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+      responses:
+        '200': { description: Financial metrics }
+
+  /reports/appointments:
+    get:
+      tags: [Reports]
+      summary: Appointment utilization report (super_admin, receptionist, doctor own)
+      responses:
+        '200': { description: Appointment stats }
+
+  /reports/audit-logs:
+    get:
+      tags: [Reports]
+      summary: Security & domain audit logs (super_admin all, accountant billing only)
+      responses:
+        '200': { description: Paginated audit log entries }

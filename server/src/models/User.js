@@ -1,0 +1,94 @@
+import mongoose from 'mongoose';
+import { ROLE_LIST, ROLES } from '../utils/constants.js';
+
+const userSchema = new mongoose.Schema(
+  {
+    fullName: {
+      type: String,
+      required: [true, 'Full name is required'],
+      trim: true,
+      minlength: [2, 'Full name must be at least 2 characters'],
+      maxlength: [100, 'Full name cannot exceed 100 characters'],
+    },
+    email: {
+      type: String,
+      required: [true, 'Email is required'],
+      unique: true,
+      lowercase: true,
+      trim: true,
+      match: [/^[^\s@]+@[^\s@]+\.[^\s@]+$/, 'Please provide a valid email address'],
+    },
+    passwordHash: {
+      type: String,
+      required: [true, 'Password hash is required'],
+      select: false,
+    },
+    role: {
+      type: String,
+      required: true,
+      enum: {
+        values: ROLE_LIST,
+        message: 'Invalid role specified',
+      },
+      default: ROLES.PATIENT,
+    },
+    phone: {
+      type: String,
+      trim: true,
+      maxlength: [30, 'Phone number cannot exceed 30 characters'],
+      default: null,
+    },
+    isActive: {
+      type: Boolean,
+      required: true,
+      default: true,
+    },
+    tokenVersion: {
+      type: Number,
+      required: true,
+      default: 0,
+      min: 0,
+    },
+    lastLoginAt: {
+      type: Date,
+      default: null,
+    },
+    createdBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
+  },
+  {
+    timestamps: true,
+    toJSON: {
+      transform(_doc, ret) {
+        ret.id = String(ret._id);
+        delete ret._id;
+        delete ret.__v;
+        delete ret.passwordHash;
+        return ret;
+      },
+    },
+  }
+);
+
+userSchema.index({ role: 1, isActive: 1 });
+
+/**
+ * Return a safe public projection of the user document without credentials.
+ */
+userSchema.methods.toSafeProfile = function toSafeProfile() {
+  return {
+    id: String(this._id),
+    fullName: this.fullName,
+    email: this.email,
+    role: this.role,
+    phone: this.phone,
+    isActive: this.isActive,
+    lastLoginAt: this.lastLoginAt,
+    createdAt: this.createdAt,
+  };
+};
+
+export const User = mongoose.model('User', userSchema);

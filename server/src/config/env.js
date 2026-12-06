@@ -1,0 +1,58 @@
+import dotenv from 'dotenv';
+import { DEFAULT_COOKIE_NAME } from '../utils/constants.js';
+
+dotenv.config();
+
+const PLACEHOLDER_SECRETS = new Set([
+  'replace_with_a_strong_64_char_random_secret_in_env',
+  'your_jwt_secret_here',
+  'changeme',
+]);
+
+/**
+ * Resolve runtime environment configuration with fail-fast validation
+ * outside automated unit/integration test environments.
+ */
+export function getEnv() {
+  const nodeEnv = process.env.NODE_ENV || 'development';
+  const isTest = nodeEnv === 'test';
+  const isProd = nodeEnv === 'production';
+
+  const port = Number(process.env.PORT || 5000);
+  const mongoUri = process.env.MONGO_URI || '';
+  const jwtSecret = process.env.JWT_SECRET || '';
+  const jwtExpiresIn = process.env.JWT_EXPIRES_IN || '8h';
+  const cookieName = process.env.COOKIE_NAME || DEFAULT_COOKIE_NAME;
+  const rawClientUrl = process.env.CLIENT_URL || '';
+  const clientUrl = rawClientUrl || 'http://localhost:5173';
+  const allowedOrigins = clientUrl
+    .split(',')
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+
+  if (!isTest) {
+    if (!mongoUri) {
+      throw new Error('Missing required environment variable: MONGO_URI');
+    }
+    if (!jwtSecret || jwtSecret.length < 32 || PLACEHOLDER_SECRETS.has(jwtSecret)) {
+      throw new Error('Missing, weak, or placeholder JWT_SECRET (minimum 32 random chars required)');
+    }
+    if (isProd && !rawClientUrl) {
+      throw new Error('Missing required production environment variable: CLIENT_URL');
+    }
+  }
+
+  return Object.freeze({
+    nodeEnv,
+    isTest,
+    isProd,
+    port,
+    mongoUri,
+    jwtSecret: jwtSecret || 'test-only-jwt-secret-key-minimum-32-chars!!',
+    jwtExpiresIn,
+    cookieName,
+    clientUrl: allowedOrigins[0] || 'http://localhost:5173',
+    allowedOrigins,
+    trustProxy: process.env.TRUST_PROXY === 'true' || isProd,
+  });
+}

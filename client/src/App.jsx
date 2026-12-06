@@ -1,0 +1,60 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { AuthProvider } from '@/context/AuthContext';
+import { ProtectedRoute } from '@/routes/ProtectedRoute';
+import { RoleRoute } from '@/routes/RoleRoute';
+import { ROLES } from '@/utils/roles';
+import { LandingPage } from '@/pages/LandingPage';
+import { LoginPage } from '@/pages/LoginPage';
+import { RegisterPage } from '@/pages/RegisterPage';
+import { RoleDashboardShellPage } from '@/pages/RoleDashboardShellPage';
+import { StaffManagementPage } from '@/pages/admin/StaffManagementPage';
+import { ProfilePage } from '@/pages/ProfilePage';
+import { UnauthorizedPage } from '@/pages/UnauthorizedPage';
+
+export function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <Routes>
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/unauthorized" element={<UnauthorizedPage />} />
+
+          <Route element={<ProtectedRoute />}>
+            <Route path="/app/profile" element={<ProfilePage />} />
+
+            <Route element={<RoleRoute allowedRoles={[ROLES.SUPER_ADMIN]} />}>
+              <Route path="/app/admin" element={<RoleDashboardShellPage />} />
+              <Route path="/app/admin/users" element={<StaffManagementPage />} />
+            </Route>
+
+            <Route element={<RoleRoute allowedRoles={[ROLES.DOCTOR]} />}>
+              <Route path="/app/doctor" element={<RoleDashboardShellPage />} />
+            </Route>
+
+            <Route element={<RoleRoute allowedRoles={[ROLES.RECEPTIONIST]} />}>
+              <Route path="/app/receptionist" element={<RoleDashboardShellPage />} />
+            </Route>
+
+            <Route element={<RoleRoute allowedRoles={[ROLES.NURSE]} />}>
+              <Route path="/app/nurse" element={<RoleDashboardShellPage />} />
+            </Route>
+
+            <Route element={<RoleRoute allowedRoles={[ROLES.ACCOUNTANT]} />}>
+              <Route path="/app/accountant" element={<RoleDashboardShellPage />} />
+            </Route>
+
+            <Route element={<RoleRoute allowedRoles={[ROLES.PATIENT]} />}>
+              <Route path="/app/patient" element={<RoleDashboardShellPage />} />
+            </Route>
+          </Route>
+
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </AuthProvider>
+    </BrowserRouter>
+  );
+}
+
+export default App;

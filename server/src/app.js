@@ -1,0 +1,71 @@
+import express from 'express';
+import cookieParser from 'cookie-parser';
+import cors from 'cors';
+import helmet from 'helmet';
+import mongoose from 'mongoose';
+import { getEnv } from './config/env.js';
+import { requestIdMiddleware } from './middlewares/requestId.js';
+import { sanitizeRequest } from './middlewares/sanitize.js';
+import { errorHandler, notFoundHandler } from './middlewares/errorHandler.js';
+import { createAuthRouter } from './routes/auth.routes.js';
+import { createUserRouter } from './routes/user.routes.js';
+import { createProtectedRouter } from './routes/protected.routes.js';
+
+/**
+ * Create and configure the Express application instance without binding a port
+ * so both runtime server startup and integration tests share identical middleware.
+ */
+export function createApp() {
+  const env = getEnv();
+  const app = express();
+
+  app.disable('x-powered-by');
+  if (env.trustProxy) {
+    app.set('trust proxy', 1);
+  }
+
+  app.use(requestIdMiddleware);
+  app.use(
+    helmet({
+      contentSecurityPolicy: env.isProd ? undefined : false,
+    })
+  );
+  app.use(
+    cors({
+      origin(origin, callback) {
+        if (!origin || env.allowedOrigins.includes(origin)) {
+          return callback(null, true);
+        }
+        return callback(null, false);
+      },
+      credentials: true,
+    })
+  );
+  app.use(express.json({ limit: '100kb' }));
+  app.use(cookieParser());
+  app.use(sanitizeRequest);
+
+  app.get('/api/v1/health', (_req, res) => {
+    const dbConnected = mongoose.connection.readyState === 1;
+    const statusCode = dbConnected || env.isTest ? 200 : 503;
+
+    res.status(statusCode).json({
+      success: dbConnected || env.isTest,
+      message: dbConnected ? 'MediCare HMS API is running' : 'Database connection unavailable',
+      data: {
+        status: dbConnected ? 'ok' : 'degraded',
+        database: dbConnected ? 'connected' : 'disconnected',
+        environment: env.nodeEnv,
+      },
+    });
+  });
+
+  app.use('/api/v1/auth', createAuthRouter());
+  app.use('/api/v1/users', createUserRouter());
+  app.use('/api/v1/protected', createProtectedRouter());
+
+  app.use(notFoundHandler);
+  app.use(errorHandler);
+
+  return app;
+}
