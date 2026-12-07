@@ -253,29 +253,29 @@ No task or sprint is marked complete until every criterion below is met:
 - [x] `BE-002` – `BE-006`: Error middleware, Zod + NoSQL/prototype sanitizer, HTTP-only JWT auth, 6-role RBAC + `tokenVersion` guard
 - [x] `BE-007` / `FE-002` – `FE-007`: Module 1 User & Staff CRUD + Super Admin UI + OWASP ASVS security fixes + automated tests (`15/15` server, `5/5` client)
 
-### Module 2 — Patient Management *(Next Approved Module)*
-- [ ] `DB-002` / `DB-005`: Atomic `Counter` helper + `Patient` schema (`mrn`, sparse `userId`, allergies/emergency contact)
-- [ ] `BE-009` / `FE-009`: Patient CRUD, optional `createPortalAccount` (`patient` role), `/patients/me`, role-based PHI DTO masking, UI & tests
+### Module 2 — Patient Management *(Completed)*
+- [x] `DB-002` / `DB-005`: Atomic `Counter` helper + `Patient` schema (`mrn`, sparse `userId`, allergies/emergency contact)
+- [x] `BE-009` / `FE-009`: Patient CRUD, optional `createPortalAccount` (`patient` role), `/patients/me`, role-based PHI DTO masking, UI & tests
 
-### Module 3 & Module 4 — Department Management → Doctor Management *(Dependency-Ordered)*
-- [ ] **Department Management:** `Department` schema, CRUD APIs (`/departments`), Super Admin Department UI & tests
-- [ ] **Doctor Management:** `DoctorProfile` schema (requiring `departmentId`), schedule/availability APIs (`/doctors`), Doctor Directory/Schedule UI & tests
+### Module 3 & Module 4 — Department Management → Doctor Management *(Completed)*
+- [x] **Department Management:** `Department` schema, CRUD APIs (`/departments`), Super Admin Department UI & tests
+- [x] **Doctor Management:** `DoctorProfile` schema (requiring `departmentId`), schedule/availability APIs (`/doctors`), Doctor Directory/Schedule UI & tests
 
-### Modules 5–8 — Appointments, Medical Records, Prescriptions & Laboratory
-- [ ] **Module 5 (`Appointment Management`):** `Appointment` partial-unique slot index, booking/check-in/status lifecycle, `AppointmentSlotPicker` UI & tests
-- [ ] **Module 6 (`Medical Records`):** `Vitals` & `Encounter` (`Draft` → `Finalized` + `addendums[]`), Nurse Triage & Doctor Split Workspace UI & tests
-- [ ] **Module 7 (`Prescription Management`):** `Prescription` schema, Doctor E-Rx Builder, Patient finalized view & tests
-- [ ] **Module 8 (`Laboratory Management`):** `LabOrder` + `StoredFile` PDF/image upload/download proxy, Doctor & authorized Nurse result publishing (`AuditLog`) & tests
+### Modules 5–8 — Appointments, Medical Records, Prescriptions & Laboratory *(Completed)*
+- [x] **Module 5 (`Appointment Management`):** `Appointment` partial-unique slot index, booking/check-in/status lifecycle, `AppointmentSlotPicker` UI & tests
+- [x] **Module 6 (`Medical Records`):** `Vitals` & `Encounter` (`Draft` → `Finalized` + `addendums[]`), Nurse Triage & Doctor Split Workspace UI & tests
+- [x] **Module 7 (`Prescription Management`):** `Prescription` schema, Doctor E-Rx Builder, Patient finalized view & tests
+- [x] **Module 8 (`Laboratory Management`):** `LabOrder` + `StoredFile` PDF/image upload/download proxy, Doctor & authorized Nurse result publishing (`AuditLog`) & tests
 
-### Modules 9–12 — Pharmacy, Billing, Admissions & Reports
-- [ ] **Module 9 (`Pharmacy Management`):** `Medication` inventory schema, stock adjustments, atomic dispense queue & tests
-- [ ] **Module 10 (`Billing & Payments`):** `ServiceCatalog`, `HospitalSettings` (currency/tax/discharge rules), `Invoice`, `PaymentTransaction` & tests
-- [ ] **Module 11 (`Bed & Admission Management`):** `Ward`, `Bed` (configurable `Cleaning`/`Available`), `Admission` lifecycle & tests
-- [ ] **Module 12 (`Reports & Analytics`):** Operational, Financial, Appointment & Audit Log reports UI/APIs & tests
+### Modules 9–12 — Pharmacy, Billing, Admissions & Reports *(Completed)*
+- [x] **Module 9 (`Pharmacy Management`):** `Medication` inventory schema, stock adjustments, atomic dispense queue & tests
+- [x] **Module 10 (`Billing & Payments`):** `ServiceCatalog`, `HospitalSettings` (currency/tax/discharge rules), `Invoice`, `PaymentTransaction` & tests
+- [x] **Module 11 (`Bed & Admission Management`):** `Ward`, `Bed` (configurable `Cleaning`/`Available`), `Admission` lifecycle & tests
+- [x] **Module 12 (`Reports & Analytics`):** Operational, Financial, Appointment & Audit Log reports UI/APIs & tests
 
 ### AI Suite & Final Verification
-- [ ] `AI-001` – `AI-009` / `FE-019`: Server-side Gemini Gateway (`@google/genai`), `piiSanitizer`, all 5 AI endpoints (`Report Summarizer`, `Doctor Notes Summarizer`, `Prescription Explanation`, `AI Appointment Assistant`, aggregated non-identifiable `AI Hospital Analytics`), doctor-review UI disclaimers & tests
-- [ ] `QA-003` – `QA-012`: Full cross-module RBAC/IDOR matrix, live multi-viewport responsive UI check, secret scan & DoD sign-off
+- [x] `AI-001` – `AI-009` / `FE-019`: Server-side Gemini Gateway (`@google/genai`), `piiSanitizer`, all 5 AI endpoints (`Report Summarizer`, `Doctor Notes Summarizer`, `Prescription Explanation`, `AI Appointment Assistant`, aggregated non-identifiable `AI Hospital Analytics`), doctor-review UI disclaimers & tests
+- [ ] `QA-003` – `QA-012`: Full cross-module RBAC/IDOR matrix, live multi-viewport responsive UI check (`QA-010` verified at `375px`/`768px`/`1280px` for `AiAssistPanel`), secret scan & DoD sign-off *(external live Gemini key smoke test remains NOT RUN)*
 
 ---
 

@@ -29,7 +29,8 @@ Reference template: [server/.env.example](../server/.env.example)
 | `COOKIE_NAME` | No | `medicare_token` | `medicare_token` | Name of the `HttpOnly` session cookie. |
 | `CLIENT_URL` | **Yes (Prod)** | `http://localhost:5173` | `https://app.medicare.example.com` | Allowed CORS origin(s). Supports comma-separated list for multiple allowed frontends. |
 | `TRUST_PROXY` | No | `false` (`true` in prod) | `true` \| `false` | Enables Express `trust proxy = 1` behind Nginx/load balancers for `req.ip` and rate limiting. |
-| `GEMINI_API_KEY` | Future (AI) | — | Server-only Google AI key | Used exclusively by backend AI gateway once AI module is implemented. **Never expose to `/client`.** |
+| `GEMINI_API_KEY` | **Yes (Prod)** / Optional (Dev/Test) | — | Server-only Google AI key | Used exclusively by backend `@google/genai` gateway. Missing/placeholder key fails startup in `production`; dev/test starts cleanly and returns `503` on `/api/v1/ai/*`. **Never expose to `/client`.** |
+| `GEMINI_MODEL` | No | `gemini-2.5-flash` | `gemini-2.5-flash` | Optional model override for server-side Gemini calls. |
 | `SEED_DEFAULT_PASSWORD` | Dev Only | `MediCare@2026` | Strong dev password | Optional override for `npm run seed` (`seedUsers.js` refuses to run in `production`). |
 
 ### Generating a Strong `JWT_SECRET`

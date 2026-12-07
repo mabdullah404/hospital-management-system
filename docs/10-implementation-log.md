@@ -504,3 +504,26 @@ Delivered end-to-end **Department Management (Module 3)** in pure JavaScript/JSX
 - **Production Build (`client` `npm.cmd run build`):** Passed (`vite v6.4.6`, `7.62s`, `2288` modules, `dist/assets/index-BhOMFjOA.js` `1,161.72 kB`, informational chunk-size warning).
 - **TypeScript Count:** `0`.
 - **Live Browser QA (`http://localhost:5001` + `http://localhost:5174`):** All 6 canonical roles verified (`accountant` invoice/payment reconciliation + Recharts SVGs + billing-locked audit logs, `super_admin` overview + high-level financial totals + date validation + all-domain audit logs, `receptionist` appointment reports, `doctor` scoped appointment analytics, `nurse` & `patient` `403` guards), `0` console errors, `0` unexpected HTTP `>= 400` failures.
+
+
+---
+
+## Entry 15 — Sprint 13: Google Gemini AI Suite (`AI-001`–`AI-009`, `FE-019`)
+
+**Date:** 2026-12-08
+**Status:** Complete (Working Tree — Pending User Commit Approval)
+
+### 1. Approved Design Decisions Implemented
+1. **Strict Doctor-Only Clinical Summaries (`AI-004` & `AI-005`):** Restricted `/api/v1/ai/report-summary` and `/api/v1/ai/notes-summary` to `doctor` only (`nurse` receives `403 Forbidden`).
+2. **Environment & Offline Resilience (`AI-001`, `AI-009`):** Installed `@google/genai` in `/server`; configured `GEMINI_API_KEY` and `GEMINI_MODEL` (default `gemini-2.5-flash`) in `server/src/config/env.js` and `server/.env.example`. Missing/placeholder key fails fast in `production`, while `development`/`test` start normally and return `503 SERVICE_UNAVAILABLE` on `/api/v1/ai/*` without impacting core HMS workflows.
+3. **Gateway, Timeout & Rate Limiting (`AI-003`):** Implemented `server/src/services/gemini.service.js` (`18s` timeout, untrusted-data isolation, zero auto-retries, Zod output validation, `503` mapping) and `createAiRateLimiter()` in `server/src/middlewares/rateLimiter.js` (`20` req / `15` min per user ID; `200` in test).
+4. **PII Sanitization (`AI-002`, `QA-001`):** Implemented `server/src/utils/piiSanitizer.js` stripping direct identifiers, nested objects/arrays, free-text email/phone/MRN patterns, and known patient names alongside allowlisted payload builders.
+5. **Five AI Endpoints & Audit (`AI-004`–`AI-008`):** Created `ai.{validator,service,controller,routes}.js` mounted at `/api/v1/ai` in `server/src/app.js` with non-PHI `AUDIT_DOMAINS.AI` logging (`featureType`, `statusCode`, `latencyMs` only).
+6. **Inline Frontend Integration (`FE-019`, `AI-009`):** Created `client/src/services/aiApi.js` and reusable `client/src/components/ai/AiAssistPanel.jsx` (explicit user trigger, shimmer loading, structured rendering, `503`/`429` alerts with Retry, mandatory doctor-review & non-diagnostic disclaimers), wired inline into `LabsPage.jsx`, `DoctorEmrPage.jsx`, `PrescriptionsPage.jsx`, `MyPatientProfilePage.jsx`, `PatientAppointmentsPage.jsx`, `AppointmentsPage.jsx`, `ReportsPage.jsx`, and `RoleDashboardShellPage.jsx` (Module 13 card).
+
+### 2. Automated Verification, Live QA & Build
+- **Backend Regression (`server` `npm.cmd test`):** **`67/67` passed across `15` suites** (`server/tests/ai.test.js` `3/3` passed with mocked Gemini SDK, `0` failed, `0` skipped).
+- **Frontend Regression (`client` `npm.cmd test`):** **`60/60` passed across `13` test files** (`client/tests/ai.test.jsx` `3/3` passed with mocked `aiApi`, `0` failed, `0` skipped).
+- **Vite Production Build (`client` `npm.cmd run build`):** Passed (`vite v6.4.6`, `2290` modules in `6.88s`, `dist/assets/index-FOOvJQbi.js` `1,174.31 kB`, informational chunk-size warning), `TS_COUNT=0`.
+- **Live Integration QA (`http://localhost:5173` + ephemeral `MongoMemoryServer` port `5000`, offline mode without live `GEMINI_API_KEY`):** Verified all 6 canonical roles (`super_admin`, `doctor`, `nurse`, `receptionist`, `accountant`, `patient`), live `403` for `nurse` on `report-summary`/`notes-summary`, live `503` offline fallback + Retry across all 5 AI triggers after fixing `aiApi.js` JSON body serialization, zero console errors, and zero secret exposure. External live Gemini API call testing is **NOT RUN** (no live key configured in local `.env`).
+- **Multi-Viewport Responsive QA (`QA-010`):** Verified `AiAssistPanel` across all 7 integrated pages at `375x812` (mobile), `768x1024` (tablet), and `1280x800` (desktop) with `0px` horizontal scroll overflow and clean badge/button/alert wrapping (`503` alert + `Retry` verified at `375px` and `768px`). *(Minor pre-existing observation outside Sprint 13 scope: fixed `44px` Doctor `<select>` in `AppointmentSlotPicker` wraps long option text at `375px`/`768px`.)*
