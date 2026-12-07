@@ -408,3 +408,31 @@ Delivered end-to-end **Department Management (Module 3)** in pure JavaScript/JSX
   - `patient`: Verified `/app/patient/record#labs` rendered only `Published` reports (`LAB-2026-0001`, attachment download link, `0` write actions) and `/app/labs` redirected to `/unauthorized`.
   - `accountant` & `receptionist`: Confirmed `/app/services` create access for `accountant` vs. read-only for `receptionist`, and `/app/labs` -> `/unauthorized` for both.
 - **Live QA Telemetry & Notes:** `0` browser console errors; `0` unexpected HTTP >= 400 failures; minor UX note observed in `LabResultModal.jsx` (uploading an attachment refreshes the order and clears unsaved parameter inputs if typed before upload).
+
+---
+
+## Entry 11 — Sprint 9: Pharmacy Management (Module 9 — Stages 02–07)
+
+**Date:** 2026-12-07
+**Status:** Stages 02–07 Complete (Backend, Backend QA, Frontend, Frontend QA, Live Browser Integration & Documentation Review)
+
+### 1. Approved Sprint 9 Decisions
+- **HospitalSettings Singleton Helper:** Added minimal `server/src/models/HospitalSettings.js` (`USD`, `minorUnitDigits=2`) without Settings CRUD UI.
+- **Catalog-Linked Prescriptions:** Added optional `Medication` selector in `PrescriptionFormModal.jsx` preserving free-text fallback; dispensing strictly requires a valid `medicationId` (never guessing/mapping free-text items).
+- **Audit Domain:** Added `AUDIT_DOMAINS.PHARMACY` (`'pharmacy'`) in `server/src/utils/constants.js`.
+
+### 2. Stage 02 & Stage 03 — Backend & QA (`server/`)
+- **Schema & Seed:** Created `server/src/models/Medication.js` (`sku`, `name`, `genericName`, `form`, `strength`, integer `stockQuantity >= 0`, `reorderLevel >= 0`, `unitPrice: { amountMinor, currencyCode }`, `isActive`, `updatedBy`) and idempotent `server/src/seeds/seedMedications.js`.
+- **APIs & RBAC (`/api/v1/pharmacy`):** Created `pharmacy.validator.js`, `pharmacy.service.js`, `pharmacy.controller.js`, and `pharmacy.routes.js`, mounted in `server/src/app.js`:
+  - `GET /medications` (`super_admin`, `doctor`, `nurse`, `accountant`)
+  - `POST /medications` (`super_admin`)
+  - `PATCH /medications/:id` (`super_admin` all fields; `accountant` `unitPrice` only, `403` on other fields)
+  - `PATCH /medications/:id/stock` (`super_admin`, `nurse`, mandatory `reason`, atomic negative-stock guard `409`)
+  - `GET /dispense-queue` (`nurse`, `doctor`, finalized prescriptions)
+  - `PATCH /prescriptions/:id/dispense` (`nurse`, `doctor`, atomic conditional `$inc` decrement + compensating rollback on multi-item failure or save error, partial/full `dispenseStatus`)
+- **Backend Verification:** `server/tests/pharmacy.test.js` (`3/3` passed) and full backend regression (`56/56` passed across `11` suites).
+
+### 3. Stage 04–06 — Frontend, QA & Live Integration (`client/`)
+- **UI & Services:** Created `client/src/services/pharmacyApi.js`, `MedicationFormModal.jsx`, `StockAdjustModal.jsx`, `DispenseModal.jsx`, `PharmacyCatalogPage.jsx` (`/app/pharmacy/catalog`), `PharmacyDispensePage.jsx` (`/app/pharmacy/dispense`); updated `PrescriptionFormModal.jsx`, `App.jsx`, `roles.js`, and `RoleDashboardShellPage.jsx` (Module 9 card).
+- **Frontend Verification:** `client/tests/pharmacy.test.jsx` (`4/4` passed), full frontend regression (`48/48` passed across `9` files), Vite production build (`4.02s`, `1659` modules, `dist/assets/index-BIL7jnyG.js` `586.73 kB`, informational chunk-size warning), `TS_COUNT=0`.
+- **Live Browser QA (`http://localhost:5001` + `http://localhost:5174`):** Verified all 6 canonical roles (`super_admin`, `accountant`, `doctor`, `nurse`, `receptionist`, `patient`), stock arithmetic (`MED-METF-500MG` `8 + 12 = 20`, `MED-AMLO-5MG` `120 - 4 - 6 = 110`, `MED-OMEP-20MG` `40`), `0` console errors, and `0` unexpected HTTP `>= 400` failures.
