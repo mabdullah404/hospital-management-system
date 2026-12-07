@@ -9,6 +9,7 @@ import { sanitizeRequest } from './middlewares/sanitize.js';
 import { errorHandler, notFoundHandler } from './middlewares/errorHandler.js';
 import { createAuthRouter } from './routes/auth.routes.js';
 import { createDepartmentRouter } from './routes/department.routes.js';
+import { createDoctorRouter } from './routes/doctor.routes.js';
 import { createPatientRouter } from './routes/patient.routes.js';
 import { createUserRouter } from './routes/user.routes.js';
 import { createProtectedRouter } from './routes/protected.routes.js';
@@ -66,6 +67,7 @@ export function createApp() {
   app.use('/api/v1/users', createUserRouter());
   app.use('/api/v1/patients', createPatientRouter());
   app.use('/api/v1/departments', createDepartmentRouter());
+  app.use('/api/v1/doctors', createDoctorRouter());
   app.use('/api/v1/protected', createProtectedRouter());
 
   app.use(notFoundHandler);

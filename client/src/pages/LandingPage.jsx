@@ -61,6 +61,11 @@ export function LandingPage() {
                   {isAuthenticated ? 'Open Workspace' : 'Staff & Patient Sign In'}
                 </Button>
               </Link>
+              <Link to="/doctors">
+                <Button size="lg" variant="outline">
+                  Browse Doctors
+                </Button>
+              </Link>
               {!isAuthenticated && (
                 <Link to="/register">
                   <Button size="lg" variant="outline">

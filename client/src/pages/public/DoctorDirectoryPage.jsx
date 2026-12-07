@@ -1,0 +1,262 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  Activity,
+  ArrowRight,
+  Building2,
+  CalendarClock,
+  Clock,
+  RefreshCw,
+  RotateCcw,
+  Search,
+  Stethoscope,
+} from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
+import { doctorApi } from '@/services/doctorApi';
+import { getRoleHomePath } from '@/utils/roles';
+import { Alert, Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
+
+const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+function formatScheduleSummary(weeklySchedule = []) {
+  const availableSlots = weeklySchedule.filter((slot) => slot.isAvailable);
+  if (availableSlots.length === 0) {
+    return ['Schedule available on inquiry'];
+  }
+  return availableSlots
+    .sort((a, b) => a.dayOfWeek - b.dayOfWeek)
+    .map(
+      (slot) =>
+        `${DAY_LABELS[slot.dayOfWeek] ?? `Day ${slot.dayOfWeek}`} ${slot.startTime}–${slot.endTime}`
+    );
+}
+
+export function DoctorDirectoryPage() {
+  const { isAuthenticated, user } = useAuth();
+
+  const [doctors, setDoctors] = useState([]);
+  const [departmentOptions, setDepartmentOptions] = useState([]);
+  const [searchInput, setSearchInput] = useState('');
+  const [filters, setFilters] = useState({ search: '', departmentId: '' });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const fetchPublicDoctors = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await doctorApi.getPublicDoctors({
+        search: filters.search,
+        departmentId: filters.departmentId,
+        limit: 50,
+      });
+      const list = res.data?.doctors || [];
+      setDoctors(list);
+
+      // Build unique department filter options from public doctor responses (avoids auth-only /departments call)
+      setDepartmentOptions((prev) => {
+        const map = new Map(prev.map((d) => [d.id, d]));
+        for (const doc of list) {
+          if (doc.department?.id) {
+            map.set(doc.department.id, doc.department);
+          }
+        }
+        return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
+      });
+    } catch (err) {
+      setError(err.message || 'Failed to load doctor directory.');
+    } finally {
+      setLoading(false);
+    }
+  }, [filters]);
+
+  useEffect(() => {
+    fetchPublicDoctors();
+  }, [fetchPublicDoctors]);
+
+  function handleSearchSubmit(event) {
+    event.preventDefault();
+    setFilters((prev) => ({ ...prev, search: searchInput.trim() }));
+  }
+
+  function handleResetFilters() {
+    setSearchInput('');
+    setFilters({ search: '', departmentId: '' });
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-900">
+      <header className="border-b border-slate-200 bg-white">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+          <Link to="/" className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-600 text-white">
+              <Activity className="h-5 w-5" />
+            </div>
+            <span className="font-display text-lg font-bold text-slate-900">MediCare HMS</span>
+          </Link>
+
+          <div className="flex items-center gap-3">
+            {isAuthenticated ? (
+              <Link to={getRoleHomePath(user.role)}>
+                <Button>
+                  Go to Dashboard
+                  <ArrowRight className="h-4 w-4" />
+                </Button>
+              </Link>
+            ) : (
+              <>
+                <Link to="/login">
+                  <Button variant="outline">Sign In</Button>
+                </Link>
+                <Link to="/register">
+                  <Button>Patient Registration</Button>
+                </Link>
+              </>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-7xl space-y-6 px-4 py-10 sm:px-6 lg:px-8">
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+          <div>
+            <Badge tone="blue" className="mb-2">
+              Public Specialist Directory
+            </Badge>
+            <h1 className="font-display text-3xl font-bold text-slate-900">
+              Find a MediCare Doctor
+            </h1>
+            <p className="mt-1 text-sm text-slate-600">
+              Browse active clinical specialists, department affiliations, and weekly consultation
+              hours.
+            </p>
+          </div>
+          <Link to="/">
+            <Button variant="outline">Back to Home</Button>
+          </Link>
+        </div>
+
+        <Card>
+          <CardContent className="pt-6">
+            <form
+              onSubmit={handleSearchSubmit}
+              className="flex flex-col gap-3 sm:flex-row sm:items-center"
+            >
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                <Input
+                  aria-label="Search public doctors"
+                  placeholder="Search by doctor name or specialization..."
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  className="pl-9"
+                />
+              </div>
+              <Select
+                aria-label="Filter by department"
+                value={filters.departmentId}
+                onChange={(e) => setFilters((prev) => ({ ...prev, departmentId: e.target.value }))}
+                className="sm:w-56"
+              >
+                <option value="">All Departments</option>
+                {departmentOptions.map((dept) => (
+                  <option key={dept.id} value={dept.id}>
+                    {dept.name} ({dept.code})
+                  </option>
+                ))}
+              </Select>
+              <Button type="submit" variant="secondary">
+                Search
+              </Button>
+              {(filters.search || filters.departmentId) && (
+                <Button type="button" variant="ghost" onClick={handleResetFilters}>
+                  <RotateCcw className="h-4 w-4" />
+                  Reset
+                </Button>
+              )}
+            </form>
+          </CardContent>
+        </Card>
+
+        {error && (
+          <Alert tone="rose" className="flex flex-wrap items-center justify-between gap-3">
+            <span>{error}</span>
+            <Button size="sm" variant="outline" onClick={fetchPublicDoctors}>
+              <RefreshCw className="h-3.5 w-3.5" />
+              Retry
+            </Button>
+          </Alert>
+        )}
+
+        {loading ? (
+          <Card>
+            <CardContent className="py-12 text-center text-sm text-slate-500">
+              Loading public doctor directory...
+            </CardContent>
+          </Card>
+        ) : doctors.length === 0 ? (
+          <Card>
+            <CardContent className="py-12 text-center text-sm text-slate-500">
+              No active doctors match your current search criteria.
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {doctors.map((doctor) => {
+              const scheduleLines = formatScheduleSummary(doctor.weeklySchedule);
+              return (
+                <Card key={doctor.id} className="flex flex-col justify-between">
+                  <CardHeader>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+                        <Stethoscope className="h-5 w-5" />
+                      </div>
+                      {doctor.department && (
+                        <Badge tone="blue">
+                          <Building2 className="mr-1 h-3 w-3" />
+                          {doctor.department.name}
+                        </Badge>
+                      )}
+                    </div>
+                    <CardTitle className="mt-3 text-lg">{doctor.fullName}</CardTitle>
+                    <CardDescription className="font-medium text-blue-700">
+                      {doctor.specialization}
+                    </CardDescription>
+                  </CardHeader>
+
+                  <CardContent className="space-y-3 text-sm">
+                    {doctor.qualification && (
+                      <p className="text-xs font-medium text-slate-700">{doctor.qualification}</p>
+                    )}
+                    {doctor.bio && <p className="text-slate-600">{doctor.bio}</p>}
+
+                    <div className="flex items-center gap-2 text-xs text-slate-500">
+                      <Clock className="h-3.5 w-3.5 text-slate-400" />
+                      <span>{doctor.slotDurationMinutes} min consultation slot</span>
+                    </div>
+
+                    <div className="rounded-lg border border-slate-100 bg-slate-50 p-3">
+                      <p className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                        <CalendarClock className="h-3.5 w-3.5 text-blue-600" />
+                        Weekly Availability
+                      </p>
+                      <ul className="space-y-0.5 text-xs text-slate-600">
+                        {scheduleLines.map((line) => (
+                          <li key={line}>{line}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}

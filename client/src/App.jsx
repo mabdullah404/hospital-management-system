@@ -9,6 +9,8 @@ import { RegisterPage } from '@/pages/RegisterPage';
 import { RoleDashboardShellPage } from '@/pages/RoleDashboardShellPage';
 import { StaffManagementPage } from '@/pages/admin/StaffManagementPage';
 import { DepartmentManagementPage } from '@/pages/admin/DepartmentManagementPage';
+import { DoctorManagementPage } from '@/pages/admin/DoctorManagementPage';
+import { DoctorDirectoryPage } from '@/pages/public/DoctorDirectoryPage';
 import { PatientsDirectoryPage } from '@/pages/patients/PatientsDirectoryPage';
 import { PatientDetailPage } from '@/pages/patients/PatientDetailPage';
 import { MyPatientProfilePage } from '@/pages/patients/MyPatientProfilePage';
@@ -21,6 +23,7 @@ export function App() {
       <AuthProvider>
         <Routes>
           <Route path="/" element={<LandingPage />} />
+          <Route path="/doctors" element={<DoctorDirectoryPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/unauthorized" element={<UnauthorizedPage />} />
@@ -32,6 +35,7 @@ export function App() {
               <Route path="/app/admin" element={<RoleDashboardShellPage />} />
               <Route path="/app/admin/users" element={<StaffManagementPage />} />
               <Route path="/app/admin/departments" element={<DepartmentManagementPage />} />
+              <Route path="/app/admin/doctors" element={<DoctorManagementPage />} />
             </Route>
 
             <Route element={<RoleRoute allowedRoles={[ROLES.DOCTOR]} />}>

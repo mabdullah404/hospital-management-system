@@ -66,16 +66,17 @@ describe('Sprint 3 (S3-QA-01): Department Management Backend QA', () => {
   });
 
   beforeEach(async () => {
-    cleanupTempDoctorProfileModel();
     await Promise.all([
       Department.deleteMany({}),
       User.deleteMany({}),
       AuditLog.collection.deleteMany({}),
+      mongoose.models.DoctorProfile
+        ? mongoose.models.DoctorProfile.deleteMany({})
+        : Promise.resolve(),
     ]);
   });
 
   after(async () => {
-    cleanupTempDoctorProfileModel();
     await disconnectDB();
     if (mongoServer) {
       await mongoServer.stop();
@@ -288,11 +289,7 @@ describe('Sprint 3 (S3-QA-01): Department Management Backend QA', () => {
     const adminAgent = await loginAs('admin@medicare.local');
     const dept = await Department.create({ code: 'CARD', name: 'Cardiology' });
 
-    // 1. When DoctorProfile is NOT registered, archive guard allows deactivation
-    assert.equal(mongoose.models.DoctorProfile, undefined);
-    await assertDepartmentCanBeArchived(dept, { id: String(admin._id), role: ROLES.SUPER_ADMIN });
-
-    // 2. Register temporary test-only DoctorProfile model cleanly
+    // Register or reuse DoctorProfile model cleanly
     const TempDoctorProfile = registerTempDoctorProfileModel();
     try {
       const activeDoctorUser = await createSeededUser({
@@ -311,6 +308,8 @@ describe('Sprint 3 (S3-QA-01): Department Management Backend QA', () => {
       const activeProfile = await TempDoctorProfile.create({
         userId: activeDoctorUser._id,
         departmentId: dept._id,
+        specialization: 'Cardiologist',
+        licenseNumber: `TEST-LIC-${Date.now()}-1`,
         isActive: true,
       });
 
@@ -340,6 +339,8 @@ describe('Sprint 3 (S3-QA-01): Department Management Backend QA', () => {
       await TempDoctorProfile.create({
         userId: inactiveDoctorUser._id,
         departmentId: dept._id,
+        specialization: 'Cardiologist',
+        licenseNumber: `TEST-LIC-${Date.now()}-2`,
         isActive: true,
       });
       const allowedPatch = await adminAgent
@@ -349,7 +350,6 @@ describe('Sprint 3 (S3-QA-01): Department Management Backend QA', () => {
       assert.equal(allowedPatch.body.data.department.isActive, false);
     } finally {
       await TempDoctorProfile.deleteMany({});
-      cleanupTempDoctorProfileModel();
     }
   });
 

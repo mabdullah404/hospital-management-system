@@ -10,6 +10,7 @@
     "seed": "node src/seeds/seedUsers.js",
     "seed:patients": "node src/seeds/seedPatients.js",
     "seed:departments": "node src/seeds/seedDepartments.js",
+    "seed:doctors": "node src/seeds/seedDoctors.js",
     "test": "node --test tests/**/*.test.js"
   },
   "dependencies": {
