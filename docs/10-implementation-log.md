@@ -195,3 +195,34 @@
 - **`TD-03` (`Sprint 2` → `Sprint 6`):** Consolidated `GET /api/v1/patients/:id/emr` awaits `Vitals`, `Encounter`, `Prescription`, and `LabOrder` collections (`Sprints 6–8`).
 - **`TD-04` (Replica-Set Native Tx vs Standalone Rollback):** Local `MongoMemoryServer` runs standalone topology, verifying compensating rollback rather than live wiredTiger multi-document transactions (supported structurally via `executeWithOptionalTransaction`).
 - **`TD-05` (Live Browser E2E Coverage):** Live browser session + MongoDB inspection verified Scenarios 1–8 (`Super Admin`, `Receptionist` registering `MRN-2026-0003` + portal login, `Patient` login + self-update + `403` directory check, `Doctor` login/logout) prior to user tab takeover at `Nurse` (`MRN-2026-0001`); automated unit/integration suites cover all Nurse & Accountant paths.
+
+---
+
+## Entry 5 — Sprint 3: Department Management (Module 3)
+**Date:** 2026-12-06 | **Status:** Complete (Ready for Commit)
+
+### 1. Sprint Goal & Completed User Stories (`US-301` – `US-304`)
+Delivered end-to-end **Department Management (Module 3)** in pure JavaScript/JSX (`0` TypeScript files) aligned with `v1.2` specifications:
+- **`US-301` — Department Directory & Search:** All six authenticated roles (`super_admin`, `doctor`, `nurse`, `receptionist`, `accountant`, `patient`) can view active departments and search by department name or code; `includeInactive=true` is strictly restricted to `super_admin` (`403` otherwise).
+- **`US-302` — Create Department:** `super_admin` can create departments with uppercase-normalized `code` (`2–15` chars), unique `name` (`2–80` chars, case-insensitive uniqueness), and optional `description` (`<= 500` chars), returning `409` on conflicts.
+- **`US-303` — Edit Department:** `super_admin` can edit department `name` and `description`; `code` is immutable after creation (`400` if supplied on `PATCH`).
+- **`US-304` — Archive & Reactivate Department:** `super_admin` can archive (`isActive: false`) and reactivate (`isActive: true`) departments, guarded against archiving when active doctors are assigned.
+
+### 2. Backend Implementation (`server/`)
+- **Database Model:** Created [Department.js](file:///c:/PROJECTS/hospital-management-system/server/src/models/Department.js) (`code` uppercase/trimmed/unique `2–15`, `name` trimmed/unique `2–80`, `description` trimmed `<= 500`, `isActive` boolean default `true`, timestamps, JSON transform exposing `id` and omitting `_id`/`__v`, collection `Department`).
+- **Validation:** Created [department.validator.js](file:///c:/PROJECTS/hospital-management-system/server/src/validators/department.validator.js) with Zod schemas for list query (`includeInactive`, `search`, `page`, `limit`), `:id` ObjectId param, `POST` body, and `PATCH` body (explicitly rejecting `code` mutation and empty updates).
+- **Service & Archive Guard:** Created [department.service.js](file:///c:/PROJECTS/hospital-management-system/server/src/services/department.service.js) with list/create/update operations, case-insensitive duplicate name/code checks (`409`), `activeCount`/`inactiveCount` metadata, `AuditLog` persistence (`DEPARTMENT_CREATED`, `DEPARTMENT_UPDATED`, `DEPARTMENT_ARCHIVED`, `DEPARTMENT_REACTIVATED`), and defensive `assertDepartmentCanBeArchived(departmentId)` checking `mongoose.models.DoctorProfile` when registered (`409 DEPARTMENT_HAS_ACTIVE_DOCTORS` if active doctors exist).
+- **Controller, Routes & Seed:** Created [department.controller.js](file:///c:/PROJECTS/hospital-management-system/server/src/controllers/department.controller.js), [department.routes.js](file:///c:/PROJECTS/hospital-management-system/server/src/routes/department.routes.js), and [seedDepartments.js](file:///c:/PROJECTS/hospital-management-system/server/src/seeds/seedDepartments.js); mounted `/api/v1/departments` in [app.js](file:///c:/PROJECTS/hospital-management-system/server/src/app.js) and added `"seed:departments"` to [package.json](file:///c:/PROJECTS/hospital-management-system/server/package.json).
+- **RBAC Rules:** `GET /api/v1/departments` allows all 6 authenticated roles for active departments (`includeInactive=true` requires `super_admin`); `POST /api/v1/departments` and `PATCH /api/v1/departments/:id` require `super_admin`.
+
+### 3. Frontend Implementation (`client/`)
+- **API Service:** Created [departmentApi.js](file:///c:/PROJECTS/hospital-management-system/client/src/services/departmentApi.js) wrapping `apiClient.js` (`getDepartments`, `createDepartment`, `updateDepartment`).
+- **Admin UI:** Created [DepartmentManagementPage.jsx](file:///c:/PROJECTS/hospital-management-system/client/src/pages/admin/DepartmentManagementPage.jsx) with KPI cards (`Total`, `Active`, `Archived`), search by name/code, status filters (`All`, `Active`, `Archived`, `Reset`), Create/Edit modals with inline validation and conflict display, and Archive/Reactivate confirmation flow.
+- **Routing & Navigation:** Registered `/app/admin/departments` under `RoleRoute([ROLES.SUPER_ADMIN])` in [App.jsx](file:///c:/PROJECTS/hospital-management-system/client/src/App.jsx), enabled `Departments` sidebar navigation in [roles.js](file:///c:/PROJECTS/hospital-management-system/client/src/utils/roles.js), and added Module 3 quick access on [RoleDashboardShellPage.jsx](file:///c:/PROJECTS/hospital-management-system/client/src/pages/RoleDashboardShellPage.jsx).
+
+### 4. Verification, Build & Known Limitations
+- **Backend Automated Tests (`server`: `npm test`):** **`30/30` passed** across `5` suites (`auth.test.js` `7/7`, `departments.test.js` `7/7`, `patients.test.js` `8/8`, `security-db-perf.test.js` `5/5`, `users.test.js` `3/3`).
+- **Frontend Automated Tests (`client`: `npm test`):** **`20/20` passed** across `3` files (`app.test.jsx` `5/5`, `patients.test.jsx` `8/8`, `departments.test.jsx` `7/7`).
+- **Live HTTP Integration Verification:** Verified `GET`, `POST`, and `PATCH /api/v1/departments` against `MongoMemoryServer` + Express + `seedDevDepartments` (`4` seeded + `1` created = `5`), confirming `403` for non-`super_admin` on `includeInactive=true`/`POST`, uppercase normalization, `409` duplicate code, `400` immutable `code`, archive/reactivate filtering, and `AuditLog` persistence.
+- **Production Build (`client`: `npm run build`):** Passed (`vite v6.4.6`, `1634` modules, `dist/assets/index-36BooKfK.js` `406.90 kB` / `19.69 kB` CSS in `3.52s`).
+- **Known Limitations:** `DoctorProfile` is scheduled for Sprint 4, so `assertDepartmentCanBeArchived` is currently verified using an isolated test-only Mongoose model in [departments.test.js](file:///c:/PROJECTS/hospital-management-system/server/tests/departments.test.js) and becomes active automatically once Sprint 4 registers `DoctorProfile`; `TD-01`–`TD-05` remain tracked.
