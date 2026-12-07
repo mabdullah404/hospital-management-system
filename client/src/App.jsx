@@ -24,6 +24,8 @@ import { BillingPage } from '@/pages/billing/BillingPage';
 import { LabsPage } from '@/pages/labs/LabsPage';
 import { PharmacyCatalogPage } from '@/pages/pharmacy/PharmacyCatalogPage';
 import { PharmacyDispensePage } from '@/pages/pharmacy/PharmacyDispensePage';
+import { AuditLogsPage } from '@/pages/reports/AuditLogsPage';
+import { ReportsPage } from '@/pages/reports/ReportsPage';
 import { HospitalSettingsPage } from '@/pages/settings/HospitalSettingsPage';
 import { PrescriptionsPage } from '@/pages/prescriptions/PrescriptionsPage';
 import { ProfilePage } from '@/pages/ProfilePage';
@@ -152,10 +154,26 @@ export function App() {
 
             <Route
               element={
+                <RoleRoute
+                  allowedRoles={[
+                    ROLES.SUPER_ADMIN,
+                    ROLES.ACCOUNTANT,
+                    ROLES.RECEPTIONIST,
+                    ROLES.DOCTOR,
+                  ]}
+                />
+              }
+            >
+              <Route path="/app/reports" element={<ReportsPage />} />
+            </Route>
+
+            <Route
+              element={
                 <RoleRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ACCOUNTANT]} />
               }
             >
               <Route path="/app/settings" element={<HospitalSettingsPage />} />
+              <Route path="/app/audit-logs" element={<AuditLogsPage />} />
             </Route>
 
             <Route

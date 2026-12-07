@@ -16,6 +16,7 @@ import { createInvoiceRouter } from './routes/invoice.routes.js';
 import { createLabRouter } from './routes/lab.routes.js';
 import { createPharmacyRouter } from './routes/pharmacy.routes.js';
 import { createPrescriptionRouter } from './routes/prescription.routes.js';
+import { createReportRouter } from './routes/report.routes.js';
 import { createServiceRouter } from './routes/service.routes.js';
 import { createSettingsRouter } from './routes/settings.routes.js';
 import { createVitalsRouter } from './routes/vitals.routes.js';
@@ -92,6 +93,7 @@ export function createApp() {
   app.use('/api/v1/labs', createLabRouter());
   app.use('/api/v1/pharmacy', createPharmacyRouter());
   app.use('/api/v1/files', createFileRouter());
+  app.use('/api/v1/reports', createReportRouter());
   app.use('/api/v1/protected', createProtectedRouter());
 
   app.use(notFoundHandler);

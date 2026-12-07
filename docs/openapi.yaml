@@ -1298,9 +1298,13 @@ paths:
   /reports/appointments:
     get:
       tags: [Reports]
-      summary: Appointment utilization report (super_admin, receptionist, doctor own)
+      summary: Appointment utilization & avgTurnaroundMinutes report (super_admin, receptionist, doctor own)
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: departmentId, in: query, schema: { type: string } }
       responses:
-        '200': { description: Appointment stats }
+        '200': { description: Appointment stats & avgTurnaroundMinutes }
 
   /reports/audit-logs:
     get:

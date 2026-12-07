@@ -768,7 +768,7 @@
 - **Authentication:** Required
 - **Required Role:** `super_admin`
 - **Request Body:** None
-- **Response Format:** `200 OK` returning non-PHI aggregate counts (active staff by role, total patients, today's appointments by status, bed occupancy %, aggregate billed/collected totals).
+- **Response Format:** `200 OK` returning non-PHI aggregate counts (active staff by role, total patients, today's appointments by status in `Asia/Dhaka (+06:00)`, bed occupancy %, aggregate billed/collected/outstanding totals in `HospitalSettings` integer minor units).
 - **Validation:** None.
 - **Error Responses:** `401`, `403`.
 
@@ -778,8 +778,8 @@
 - **Authentication:** Required
 - **Required Role:** `accountant`, `super_admin` (high-level totals only)
 - **Request Body:** None
-- **Response Format:** `200 OK` returning revenue by service category, payment method totals, outstanding balances, voids, and refunds (zero clinical PHI).
-- **Validation:** Valid date range (`from <= to`).
+- **Response Format:** `200 OK` returning integer minor-unit `summary` (`billedMinor`, `collectedMinor`, `refundedMinor`, `netCollectedMinor`, `outstandingMinor`, `voidCount`, `voidedMinor`, `refundCount`; excluding `Draft`/`Void` from billed totals and computing collections/refunds from `PaymentTransaction`) for both roles, plus `byCategory` and `byPaymentMethod` breakdowns for `accountant` only (zero clinical PHI).
+- **Validation:** Valid `YYYY-MM-DD` date range (`from <= to`, `Asia/Dhaka` boundaries).
 - **Error Responses:** `400`, `401`, `403`.
 
 ### 13.3 Appointment Utilization Report
@@ -788,7 +788,7 @@
 - **Authentication:** Required
 - **Required Role:** `super_admin`, `receptionist`, `doctor` (own stats only)
 - **Request Body:** None
-- **Response Format:** `200 OK` returning appointment counts by status (`Completed`, `Cancelled`, `No_Show`) and average queue wait metrics.
+- **Response Format:** `200 OK` returning appointment counts by status (`Completed`, `Cancelled`, `No_Show`, etc.), department breakdown, daily trend (`Asia/Dhaka`), and `avgTurnaroundMinutes` (mean minutes from `scheduledStart` to `statusUpdatedAt` for `Completed` appointments, or `null` when none).
 - **Validation:** Valid dates and optional ObjectId; `doctor` auto-scoped to own `doctorId`.
 - **Error Responses:** `400`, `401`, `403`.
 

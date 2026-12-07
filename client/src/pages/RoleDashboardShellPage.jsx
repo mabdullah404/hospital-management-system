@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BedDouble, FlaskConical, Pill, Receipt, ShieldCheck, UserCheck, Users } from 'lucide-react';
+import { BarChart3, BedDouble, FlaskConical, Pill, Receipt, ShieldCheck, UserCheck, Users } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { authApi } from '@/services/authApi';
 import { ROLE_META, ROLES } from '@/utils/roles';
@@ -415,11 +415,45 @@ export function RoleDashboardShellPage() {
           </CardHeader>
         </Card>
 
+        {[ROLES.SUPER_ADMIN, ROLES.ACCOUNTANT, ROLES.RECEPTIONIST, ROLES.DOCTOR].includes(
+          user?.role
+        ) && (
+          <Card className="border-violet-200 bg-violet-50/40">
+            <CardHeader className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+              <div>
+                <CardTitle className="flex items-center gap-2">
+                  <BarChart3 className="h-5 w-5 text-violet-600" />
+                  Module 12: Reports &amp; Analytics
+                </CardTitle>
+                <CardDescription className="mt-1">
+                  {user?.role === ROLES.SUPER_ADMIN
+                    ? 'View facility operational KPIs, high-level financial totals, and all-domain audit logs.'
+                    : user?.role === ROLES.ACCOUNTANT
+                      ? 'Analyze minor-unit revenue breakdowns, payment methods, and billing audit logs.'
+                      : user?.role === ROLES.RECEPTIONIST
+                        ? 'Track appointment utilization, department trends, and turnaround metrics.'
+                        : 'Review your own appointment utilization and turnaround statistics.'}
+                </CardDescription>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Link to="/app/reports">
+                  <Button>Open Reports &amp; Analytics</Button>
+                </Link>
+                {[ROLES.SUPER_ADMIN, ROLES.ACCOUNTANT].includes(user?.role) && (
+                  <Link to="/app/audit-logs">
+                    <Button variant="secondary">Open Audit Logs</Button>
+                  </Link>
+                )}
+              </div>
+            </CardHeader>
+          </Card>
+        )}
+
         <Card>
           <CardHeader>
             <CardTitle>Upcoming Modules in Development Order</CardTitle>
             <CardDescription>
-              Remaining hospital modules (Billing, Admissions, Reports, and Gemini AI)
+              Remaining hospital modules (Google Gemini AI Suite)
               will be built sequentially one approved module at a time.
             </CardDescription>
           </CardHeader>

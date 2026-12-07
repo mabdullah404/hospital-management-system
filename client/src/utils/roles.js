@@ -74,7 +74,8 @@ export function getSidebarItemsForRole(role) {
       { label: 'Pharmacy Catalog', to: '/app/pharmacy/catalog', implemented: true, exact: false },
       { label: 'Wards & Beds', to: '/app/wards', implemented: true, exact: false },
       { label: 'Hospital Settings', to: '/app/settings', implemented: true, exact: false },
-      { label: 'Audit Logs', to: home, implemented: false, exact: true },
+      { label: 'Reports & Analytics', to: '/app/reports', implemented: true, exact: false },
+      { label: 'Audit Logs', to: '/app/audit-logs', implemented: true, exact: false },
       { label: 'My Profile & Security', to: '/app/profile', implemented: true, exact: true },
     ];
   }
@@ -90,6 +91,7 @@ export function getSidebarItemsForRole(role) {
       { label: 'Pharmacy Catalog', to: '/app/pharmacy/catalog', implemented: true, exact: false },
       { label: 'Pharmacy Dispense', to: '/app/pharmacy/dispense', implemented: true, exact: false },
       { label: 'Inpatients', to: '/app/admissions', implemented: true, exact: false },
+      { label: 'My Analytics', to: '/app/reports', implemented: true, exact: false },
     ],
     [ROLES.RECEPTIONIST]: [
       { label: 'Front Desk', to: home, implemented: true, exact: true },
@@ -97,6 +99,7 @@ export function getSidebarItemsForRole(role) {
       { label: 'Appointments', to: '/app/appointments', implemented: true, exact: false },
       { label: 'Bed Admissions', to: '/app/admissions', implemented: true, exact: false },
       { label: 'Front-Desk Billing', to: '/app/billing', implemented: true, exact: false },
+      { label: 'Appointment Reports', to: '/app/reports', implemented: true, exact: false },
     ],
     [ROLES.NURSE]: [
       { label: 'Triage & Ward', to: home, implemented: true, exact: true },
@@ -116,7 +119,8 @@ export function getSidebarItemsForRole(role) {
       { label: 'Discharge Clearance', to: '/app/admissions', implemented: true, exact: false },
       { label: 'Billing Settings', to: '/app/settings', implemented: true, exact: false },
       { label: 'Payments Ledger', to: home, implemented: false, exact: true },
-      { label: 'Financial Reports', to: home, implemented: false, exact: true },
+      { label: 'Financial Reports', to: '/app/reports', implemented: true, exact: false },
+      { label: 'Billing Audit', to: '/app/audit-logs', implemented: true, exact: false },
     ],
     [ROLES.PATIENT]: [
       { label: 'My Health Home', to: home, implemented: true, exact: true },

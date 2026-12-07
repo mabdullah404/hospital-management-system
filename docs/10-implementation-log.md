@@ -483,3 +483,24 @@ Delivered end-to-end **Department Management (Module 3)** in pure JavaScript/JSX
 - **Production Build (`npm.cmd run build`):** Passed (`vite v6.4.6`, `10.53s`, `1670` modules, `dist/assets/index-Cx86gyEc.js` `643.93 kB`, informational chunk-size warning).
 - **TypeScript Count:** `0`.
 - **Live Browser QA (`http://localhost:5001` + `http://localhost:5174`):** All 9 end-to-end flows across all 6 roles passed (`0` console errors, `0` unexpected HTTP `>= 400` failures).
+
+---
+
+## Entry 14 — Sprint 12: Reports & Analytics (Module 12 — Stages 02–09)
+
+**Date:** 2026-12-08
+**Status:** Complete (Working Tree — Pending User Commit Approval)
+
+### 1. Approved Decisions Implemented
+1. **Recharts & React 19:** Installed `recharts` + `react-is` in `client/` and added `ResizeObserver` stub in `client/tests/setup.js`.
+2. **Appointment Turnaround Metric:** Preserved `Appointment.js` schema unchanged; computed `avgTurnaroundMinutes` from `Completed` appointments (`scheduledStart → statusUpdatedAt`, `null` when empty), labeled **Average Appointment Turnaround** in UI.
+3. **Financial Report Scoping & Integer Math:** Billed category totals exclude `Draft`/`Void` invoices; collected payment-method totals and refunds are aggregated from `PaymentTransaction`; voids and refunds tracked separately; `super_admin` receives high-level `summary` totals only while `accountant` receives `byCategory` and `byPaymentMethod` breakdowns.
+4. **Timezone:** `Asia/Dhaka (+06:00)` day boundaries enforced via `utils/timezone.js` across `admin-overview` and `from`/`to` date range filters.
+5. **Frontend Routes:** Added `/app/reports` (`super_admin`, `accountant`, `receptionist`, `doctor`) and `/app/audit-logs` (`super_admin`, `accountant`).
+
+### 2. Backend & Frontend Verification
+- **Backend Regression (`server` `npm.cmd test`):** `64/64` passed across `14` suites (`server/tests/reports.test.js` `3/3` passed).
+- **Frontend Regression (`client` `npm.cmd test`):** `57/57` passed across `12` test files (`client/tests/reports.test.jsx` `3/3` passed).
+- **Production Build (`client` `npm.cmd run build`):** Passed (`vite v6.4.6`, `7.62s`, `2288` modules, `dist/assets/index-BhOMFjOA.js` `1,161.72 kB`, informational chunk-size warning).
+- **TypeScript Count:** `0`.
+- **Live Browser QA (`http://localhost:5001` + `http://localhost:5174`):** All 6 canonical roles verified (`accountant` invoice/payment reconciliation + Recharts SVGs + billing-locked audit logs, `super_admin` overview + high-level financial totals + date validation + all-domain audit logs, `receptionist` appointment reports, `doctor` scoped appointment analytics, `nurse` & `patient` `403` guards), `0` console errors, `0` unexpected HTTP `>= 400` failures.
