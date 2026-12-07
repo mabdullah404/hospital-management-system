@@ -368,3 +368,43 @@ Delivered end-to-end **Department Management (Module 3)** in pure JavaScript/JSX
 - **Isolated Live Stack:** Ran against an ephemeral standalone `MongoMemoryServer` backend (`http://localhost:5001`) + Vite dev server (`http://localhost:5174`), leaving external user data untouched.
 - **Verified Live Workflows & Boundaries:** Doctor created `RX-2026-0001` (`Draft`, persisted across reload), edited, and finalized (`Finalized (Read-Only)`); Patient viewed `RX-2026-0001` at `/app/patient/record#prescriptions` with `Draft`s absent and emergency-contact save working; all 6 roles enforced RBAC; API boundary tests confirmed `20` meds (`201`), `21` meds (`400`), server-controlled fields (`400`), `Finalized` mutations (`409`), and `0` `Draft`s for `nurse`; `0` browser console errors and `0` unexpected failed HTTP requests.
 - **Limitations / NOT TESTED & Remaining Risks:** MongoDB replica-set multi-document transactions and external MongoDB Atlas/host `mongod` connectivity are **NOT TESTED**; Vite bundle-size warning (`523.71 kB`, informational); minor non-blocking role-switch `location.state.from` redirect observation remains unresolved.
+
+---
+
+## Entry 10 — Sprint 8: Laboratory Management (Module 8 — Stages 02–06)
+
+**Date:** 2026-12-07
+**Status:** Stages 02–07 Complete (Backend, Backend QA, Frontend, Frontend QA, Live Browser Integration & Documentation Review)
+
+### 1. Stage 02 & Stage 03 — Backend & QA (`server/`)
+- **TD-01 (`canPublishLabResults`):** Implemented `User.permissions.canPublishLabResults` (`false` default) and `PATCH /api/v1/users/:id/permissions` (`super_admin` only, nurse-only target, resets to `false` if role changes away from `nurse`).
+- **Service Catalog:** Implemented `ServiceCatalog` model, `/api/v1/services` routes (`GET /`, `POST /`), and `seedServices.js`.
+- **Private File Storage & `StoredFile`:** Integrated `multer`, magic-byte validation, private local storage under `server/storage/private/`, orphan cleanup on DB failures, path-traversal guards, and `GET /api/v1/files/:fileId`.
+- **Laboratory Orders (`LabOrder`):** Implemented `LAB-YYYY-NNNN` ordering, `/api/v1/labs` (`GET /`, `POST /`, `GET /:id`, `PATCH /:id/status`, `PATCH /:id/results`, `POST /:id/attachments`), lifecycle `Ordered → Sample_Collected → In_Progress → Published`/`Cancelled`, `TD-02` authorization boundaries, and `TD-03` integration into `emr.service.js` (`labOrders[]`).
+- **Backend Verification:** `server/tests/labs.test.js` (`4/4` passed) and full backend regression (`53/53` passed across `10` suites).
+
+### 2. Stage 04 — Frontend Implementation (`client/`)
+- **API & Upload Support:** Updated `client/src/services/apiClient.js` to handle `FormData` payloads; added `updateUserPermissions` in `client/src/services/userApi.js`; created `client/src/services/serviceCatalogApi.js` and `client/src/services/labApi.js`.
+- **UI Pages & Modals:** Created `client/src/pages/admin/ServiceCatalogPage.jsx` (`/app/services`), `client/src/components/labs/LabOrderModal.jsx`, `client/src/components/labs/LabResultModal.jsx`, and `client/src/pages/labs/LabsPage.jsx` (`/app/labs`).
+- **Role & Permission Integration:**
+  - `client/src/pages/admin/StaffManagementPage.jsx`: Added `Lab Publish: On/Off` badge and `Grant Lab Publish` / `Revoke Lab Publish` toggle for `ROLES.NURSE`.
+  - `client/src/pages/labs/LabsPage.jsx`: Hides `Enter / Publish Results` when a `nurse` lacks `user?.permissions?.canPublishLabResults === true`, and locks `Published` orders read-only.
+  - `client/src/pages/emr/DoctorEmrPage.jsx`: Integrated `emr.labOrders[]` card (`TD-03`) and `Order Lab` action while preserving Sprint 6–7 vitals, encounters, and prescriptions.
+  - `client/src/pages/patients/MyPatientProfilePage.jsx`: Added `<Card id="labs">` **Laboratory Reports** displaying `Published` `emr.labOrders[]` and `/api/v1/files/:fileId` attachment download links with zero write actions.
+  - `client/src/App.jsx`, `client/src/utils/roles.js`, `client/src/pages/RoleDashboardShellPage.jsx`: Registered `/app/services` and `/app/labs`, activated sidebar links (`Service Catalog`, `Lab Orders`, `Lab Samples`, `Lab Reports` -> `/app/patient/record#labs`), and added **Module 8: Laboratory Management** dashboard card for `doctor`, `nurse`, and `patient`.
+- **Frontend Verification:**
+  - `client/tests/labs.test.jsx`: `4/4` passed.
+  - Full frontend regression (`npm.cmd test`): `44/44` passed across `8` test files (`app.test.jsx` `5/5`, `labs.test.jsx` `4/4`, `appointments.test.jsx` `5/5`, `doctors.test.jsx` `4/4`, `medicalRecords.test.jsx` `6/6`, `patients.test.jsx` `8/8`, `departments.test.jsx` `7/7`, `prescriptions.test.jsx` `5/5`).
+  - Production build (`npm.cmd run build`): passed (`vite v6.4.6`, `4.06s`, `1653` modules, `dist/assets/index-C-s_2aJA.js` `559.95 kB`, informational chunk-size warning).
+  - TypeScript file count: `0`.
+
+### 3. Stage 05 & Stage 06 — Frontend QA & Live Integration
+- **Defect Caught & Fixed During Live QA:** `client/src/components/labs/LabOrderModal.jsx` reset selected test/priority/clinical indication on parent re-renders due to array dependencies in `useEffect`. Fixed to initialize form fields only on modal open (`[open, defaultPatientId]`), and verified live (`LAB-2026-0002` retained `Complete Blood Count (CBC)`, `Urgent`, `Routine checkup`) as well as via post-fix Vitest (`44/44`) and Vite production build (`4.06s`).
+- **Isolated Live Stack:** Executed against an ephemeral `MongoMemoryServer` Express backend (`http://localhost:5001`) + Vite dev server (`http://localhost:5174`) with `seedDevServices` and dev users, leaving external user data untouched.
+- **Verified Live Workflows Across All 6 Roles:**
+  - `super_admin`: Created `LIPID-QA` in `/app/services` and toggled `canPublishLabResults` (`Off → On → Off`) on Nurse `Sarah Karim` in `/app/admin/users`.
+  - `doctor`: Verified `/app/emr` Vitals, Encounters, Prescriptions, and `Laboratory Orders`; ordered labs; uploaded `sample-cbc-report.pdf`; saved draft results; published `LAB-2026-0001` (`Published` read-only lock persisted across reload).
+  - `nurse` (`canPublishLabResults: false`): Confirmed `Enter / Publish Results` and result/attachment actions were hidden; transitioned `LAB-2026-0001` through `Ordered → Sample_Collected → In_Progress`; confirmed `/app/services` read-only view.
+  - `patient`: Verified `/app/patient/record#labs` rendered only `Published` reports (`LAB-2026-0001`, attachment download link, `0` write actions) and `/app/labs` redirected to `/unauthorized`.
+  - `accountant` & `receptionist`: Confirmed `/app/services` create access for `accountant` vs. read-only for `receptionist`, and `/app/labs` -> `/unauthorized` for both.
+- **Live QA Telemetry & Notes:** `0` browser console errors; `0` unexpected HTTP >= 400 failures; minor UX note observed in `LabResultModal.jsx` (uploading an attachment refreshes the order and clears unsaved parameter inputs if typed before upload).
