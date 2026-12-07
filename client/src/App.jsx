@@ -8,6 +8,7 @@ import { LoginPage } from '@/pages/LoginPage';
 import { RegisterPage } from '@/pages/RegisterPage';
 import { RoleDashboardShellPage } from '@/pages/RoleDashboardShellPage';
 import { StaffManagementPage } from '@/pages/admin/StaffManagementPage';
+import { ServiceCatalogPage } from '@/pages/admin/ServiceCatalogPage';
 import { DepartmentManagementPage } from '@/pages/admin/DepartmentManagementPage';
 import { DoctorManagementPage } from '@/pages/admin/DoctorManagementPage';
 import { DoctorDirectoryPage } from '@/pages/public/DoctorDirectoryPage';
@@ -17,6 +18,7 @@ import { MyPatientProfilePage } from '@/pages/patients/MyPatientProfilePage';
 import { AppointmentsPage } from '@/pages/appointments/AppointmentsPage';
 import { PatientAppointmentsPage } from '@/pages/appointments/PatientAppointmentsPage';
 import { DoctorEmrPage } from '@/pages/emr/DoctorEmrPage';
+import { LabsPage } from '@/pages/labs/LabsPage';
 import { PrescriptionsPage } from '@/pages/prescriptions/PrescriptionsPage';
 import { ProfilePage } from '@/pages/ProfilePage';
 import { UnauthorizedPage } from '@/pages/UnauthorizedPage';
@@ -104,6 +106,26 @@ export function App() {
               }
             >
               <Route path="/app/appointments" element={<AppointmentsPage />} />
+            </Route>
+
+            <Route
+              element={
+                <RoleRoute
+                  allowedRoles={[
+                    ROLES.SUPER_ADMIN,
+                    ROLES.ACCOUNTANT,
+                    ROLES.RECEPTIONIST,
+                    ROLES.DOCTOR,
+                    ROLES.NURSE,
+                  ]}
+                />
+              }
+            >
+              <Route path="/app/services" element={<ServiceCatalogPage />} />
+            </Route>
+
+            <Route element={<RoleRoute allowedRoles={[ROLES.DOCTOR, ROLES.NURSE]} />}>
+              <Route path="/app/labs" element={<LabsPage />} />
             </Route>
 
             <Route element={<RoleRoute allowedRoles={[ROLES.PATIENT]} />}>

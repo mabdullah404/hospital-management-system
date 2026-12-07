@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs';
 import { User } from '../models/User.js';
-import { ConflictError, NotFoundError } from '../errors/AppError.js';
+import { ConflictError, NotFoundError, ValidationError } from '../errors/AppError.js';
 import { AUDIT_DOMAINS, AUDIT_OUTCOMES, ROLES } from '../utils/constants.js';
 import { buildPaginationMeta, escapeRegex, parsePagination } from '../utils/pagination.js';
 import { recordAuditEvent } from './audit.service.js';
@@ -174,6 +174,12 @@ export async function changeUserRole(userId, newRole, actorId, ipAddress = null)
   }
 
   user.role = newRole;
+  if (newRole !== ROLES.NURSE) {
+    user.permissions = {
+      ...(user.permissions || {}),
+      canPublishLabResults: false,
+    };
+  }
   user.tokenVersion += 1;
   await user.save();
 
@@ -223,6 +229,51 @@ export async function changeUserStatus(userId, nextIsActive, actorId, ipAddress 
     resourceId: user._id,
     outcome: AUDIT_OUTCOMES.SUCCESS,
     metadata: { previousStatus, newStatus: nextIsActive },
+    ipAddress,
+  });
+
+  return user.toSafeProfile();
+}
+
+/**
+ * Grant or revoke `canPublishLabResults` for a Nurse account (`super_admin` only).
+ */
+export async function updateUserPermissions(
+  userId,
+  canPublishLabResults,
+  actorId,
+  ipAddress = null
+) {
+  const user = await User.findById(userId);
+  if (!user) {
+    throw new NotFoundError('User not found');
+  }
+
+  if (user.role !== ROLES.NURSE) {
+    throw new ValidationError('Lab result publishing permission applies only to Nurse accounts.');
+  }
+
+  const previousValue = Boolean(user.permissions?.canPublishLabResults);
+  const nextValue = Boolean(canPublishLabResults);
+  user.permissions = {
+    ...(user.permissions || {}),
+    canPublishLabResults: nextValue,
+  };
+  await user.save();
+
+  await recordAuditEvent({
+    actorId,
+    actorRole: ROLES.SUPER_ADMIN,
+    action: 'USER_PERMISSION_CHANGED',
+    domain: AUDIT_DOMAINS.ADMIN,
+    resourceType: 'User',
+    resourceId: user._id,
+    outcome: AUDIT_OUTCOMES.SUCCESS,
+    metadata: {
+      permission: 'canPublishLabResults',
+      previousValue,
+      newValue: nextValue,
+    },
     ipAddress,
   });
 

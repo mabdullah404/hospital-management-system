@@ -53,6 +53,12 @@ const userSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    permissions: {
+      canPublishLabResults: {
+        type: Boolean,
+        default: false,
+      },
+    },
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
@@ -86,6 +92,9 @@ userSchema.methods.toSafeProfile = function toSafeProfile() {
     role: this.role,
     phone: this.phone,
     isActive: this.isActive,
+    permissions: {
+      canPublishLabResults: Boolean(this.permissions?.canPublishLabResults),
+    },
     lastLoginAt: this.lastLoginAt,
     createdAt: this.createdAt,
   };

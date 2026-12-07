@@ -1,11 +1,13 @@
 import { AuthorizationError, NotFoundError } from '../errors/AppError.js';
 import { Encounter } from '../models/Encounter.js';
+import { LabOrder } from '../models/LabOrder.js';
 import { Patient } from '../models/Patient.js';
 import { Prescription } from '../models/Prescription.js';
 import { Vitals } from '../models/Vitals.js';
 import { AUDIT_DOMAINS, AUDIT_OUTCOMES, ROLES } from '../utils/constants.js';
 import { recordAuditEvent } from './audit.service.js';
 import { toEncounterDto } from './encounter.service.js';
+import { toLabOrderDto } from './lab.service.js';
 import { assertClinicalPatientAccess } from './patient.service.js';
 import { toPrescriptionDto } from './prescription.service.js';
 import { toVitalsDto } from './vitals.service.js';
@@ -42,15 +44,22 @@ export async function getConsolidatedPatientEmr(patientId, actor, ipAddress = nu
 
   const encounterFilter = { patientId: patient._id };
   const prescriptionFilter = { patientId: patient._id };
-  if (actor.role === ROLES.PATIENT || actor.role === ROLES.NURSE) {
+  const labFilter = { patientId: patient._id };
+  if (actor.role === ROLES.PATIENT) {
     encounterFilter.status = 'Finalized';
     prescriptionFilter.status = 'Finalized';
+    labFilter.status = 'Published';
+  } else if (actor.role === ROLES.NURSE) {
+    encounterFilter.status = 'Finalized';
+    prescriptionFilter.status = 'Finalized';
+    labFilter.status = { $ne: 'Cancelled' };
   } else {
     encounterFilter.$or = [{ status: 'Finalized' }, { doctorId: actor.id }];
     prescriptionFilter.$or = [{ status: 'Finalized' }, { status: 'Draft', doctorId: actor.id }];
+    labFilter.status = { $ne: 'Cancelled' };
   }
 
-  const [recentVitals, encounters, prescriptions] = await Promise.all([
+  const [recentVitals, encounters, prescriptions, labOrders] = await Promise.all([
     Vitals.find({ patientId: patient._id })
       .populate('recordedBy', 'fullName role')
       .sort({ recordedAt: -1 })
@@ -67,6 +76,15 @@ export async function getConsolidatedPatientEmr(patientId, actor, ipAddress = nu
       .populate('patientId', 'mrn firstName lastName')
       .populate('doctorId', 'fullName')
       .populate('encounterId', 'encounterNo status')
+      .sort({ createdAt: -1 })
+      .limit(50)
+      .lean(),
+    LabOrder.find(labFilter)
+      .populate('patientId', 'mrn firstName lastName')
+      .populate('orderedBy', 'fullName')
+      .populate('sampleCollectedBy', 'fullName')
+      .populate('publishedBy', 'fullName')
+      .populate('attachmentFileIds')
       .sort({ createdAt: -1 })
       .limit(50)
       .lean(),
@@ -101,5 +119,6 @@ export async function getConsolidatedPatientEmr(patientId, actor, ipAddress = nu
     recentVitals: recentVitals.map(toVitalsDto),
     encounters: encounters.map(toEncounterDto),
     prescriptions: prescriptions.map(toPrescriptionDto),
+    labOrders: labOrders.map(toLabOrderDto),
   };
 }

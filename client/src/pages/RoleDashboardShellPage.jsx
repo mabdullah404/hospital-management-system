@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Pill, ShieldCheck, UserCheck, Users } from 'lucide-react';
+import { FlaskConical, Pill, ShieldCheck, UserCheck, Users } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { authApi } from '@/services/authApi';
 import { ROLE_META, ROLES } from '@/utils/roles';
@@ -276,12 +276,45 @@ export function RoleDashboardShellPage() {
           </Card>
         )}
 
+        {[ROLES.DOCTOR, ROLES.NURSE, ROLES.PATIENT].includes(user?.role) && (
+          <Card className="border-indigo-200 bg-indigo-50/40">
+            <CardHeader className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+              <div>
+                <CardTitle className="flex items-center gap-2">
+                  <FlaskConical className="h-5 w-5 text-indigo-600" />
+                  Module 8: Laboratory Management
+                </CardTitle>
+                <CardDescription className="mt-1">
+                  {user?.role === ROLES.DOCTOR
+                    ? 'Order laboratory diagnostics, review structured results, and publish reports.'
+                    : user?.role === ROLES.NURSE
+                      ? 'Manage sample collection and laboratory processing status.'
+                      : 'View your published laboratory reports and download diagnostic attachments.'}
+                </CardDescription>
+              </div>
+              <Link
+                to={
+                  user?.role === ROLES.PATIENT ? '/app/patient/record#labs' : '/app/labs'
+                }
+              >
+                <Button>
+                  {user?.role === ROLES.DOCTOR
+                    ? 'Open Lab Orders'
+                    : user?.role === ROLES.NURSE
+                      ? 'Open Lab Sample Queue'
+                      : 'View Lab Reports'}
+                </Button>
+              </Link>
+            </CardHeader>
+          </Card>
+        )}
+
         <Card>
           <CardHeader>
             <CardTitle>Upcoming Modules in Development Order</CardTitle>
             <CardDescription>
-              Remaining hospital modules (Labs, Pharmacy, Billing, Admissions,
-              Reports, and Gemini AI) will be built sequentially one approved module at a time.
+              Remaining hospital modules (Pharmacy, Billing, Admissions, Reports, and Gemini AI)
+              will be built sequentially one approved module at a time.
             </CardDescription>
           </CardHeader>
         </Card>

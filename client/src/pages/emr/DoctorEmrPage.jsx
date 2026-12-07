@@ -5,6 +5,7 @@ import {
   ClipboardPlus,
   Edit2,
   FileCheck2,
+  FlaskConical,
   HeartPulse,
   Lock,
   Pill,
@@ -14,9 +15,12 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { appointmentApi } from '@/services/appointmentApi';
+import { labApi } from '@/services/labApi';
 import { medicalRecordsApi } from '@/services/medicalRecordsApi';
 import { patientApi } from '@/services/patientApi';
+import { serviceCatalogApi } from '@/services/serviceCatalogApi';
 import { AppShell } from '@/components/layout/AppShell';
+import { LabOrderModal } from '@/components/labs/LabOrderModal';
 import { VitalsCaptureModal } from '@/components/medical/VitalsCaptureModal';
 import { PrescriptionFormModal } from '@/components/prescriptions/PrescriptionFormModal';
 import { Alert, Badge } from '@/components/ui/badge';
@@ -121,6 +125,17 @@ export function DoctorEmrPage() {
   // Prescription modal
   const [rxModalOpen, setRxModalOpen] = useState(false);
   const [editingRx, setEditingRx] = useState(null);
+
+  // Lab order modal
+  const [labModalOpen, setLabModalOpen] = useState(false);
+  const [labServices, setLabServices] = useState([]);
+
+  useEffect(() => {
+    serviceCatalogApi
+      .getServices({ category: 'laboratory', isActive: 'true', limit: 100 })
+      .then((res) => setLabServices(res.data?.services || []))
+      .catch(() => {});
+  }, []);
 
   const loadAuthorizedCatalog = useCallback(async () => {
     setCatalogLoading(true);
@@ -944,6 +959,77 @@ export function DoctorEmrPage() {
                   )}
                 </CardContent>
               </Card>
+
+              {/* Consolidated Laboratory Orders & Results (TD-03) */}
+              <Card>
+                <CardHeader className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                  <div>
+                    <CardTitle className="flex items-center gap-2 text-base">
+                      <FlaskConical className="h-4 w-4 text-blue-600" />
+                      Laboratory Orders ({emr.labOrders?.length || 0})
+                    </CardTitle>
+                    <CardDescription>
+                      Diagnostic lab orders, results, and downloadable report attachments.
+                    </CardDescription>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={labServices.length === 0}
+                    onClick={() => setLabModalOpen(true)}
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Order Lab
+                  </Button>
+                </CardHeader>
+                <CardContent>
+                  {!emr.labOrders?.length ? (
+                    <p className="text-sm text-slate-500">
+                      No active laboratory orders for this patient.
+                    </p>
+                  ) : (
+                    <div className="space-y-3">
+                      {emr.labOrders.map((lab) => (
+                        <div
+                          key={lab.id}
+                          className="rounded-lg border border-slate-200 bg-white p-3 text-xs"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-mono font-semibold text-slate-900">
+                              {lab.orderNo} — {lab.testName}
+                            </span>
+                            <Badge tone={lab.status === 'Published' ? 'emerald' : 'blue'}>
+                              {lab.status}
+                            </Badge>
+                          </div>
+                          {lab.results?.length > 0 && (
+                            <ul className="mt-2 space-y-1 text-slate-700">
+                              {lab.results.map((r, idx) => (
+                                <li key={idx}>
+                                  <strong>{r.parameter}:</strong> {r.value} {r.unit} ({r.flag})
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                          {lab.attachments?.length > 0 && (
+                            <div className="mt-2 flex flex-wrap gap-2">
+                              {lab.attachments.map((att) => (
+                                <a
+                                  key={att.id}
+                                  href={labApi.getFileDownloadUrl(att.id)}
+                                  className="font-medium text-blue-700 hover:underline"
+                                >
+                                  {att.originalName}
+                                </a>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
             </>
           )
         )}
@@ -975,6 +1061,21 @@ export function DoctorEmrPage() {
               ? `Finalized prescription ${saved?.prescriptionNo || ''}.`
               : `Saved Draft prescription ${saved?.prescriptionNo || ''}.`
           );
+          loadEmr(selectedPatientId);
+        }}
+      />
+
+      <LabOrderModal
+        open={labModalOpen}
+        onClose={() => setLabModalOpen(false)}
+        defaultPatientId={selectedPatientId}
+        labServices={labServices}
+        eligibleEncounters={(emr?.encounters || []).filter(
+          (enc) =>
+            enc.status === 'Finalized' || (enc.status === 'Draft' && enc.doctorId === user?.id)
+        )}
+        onSuccess={(created) => {
+          setFeedback(`Ordered lab test ${created?.orderNo || ''}.`);
           loadEmr(selectedPatientId);
         }}
       />

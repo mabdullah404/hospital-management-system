@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Edit2, Plus, RefreshCw, Search, Shield, UserCheck, UserX, Users } from 'lucide-react';
 import { userApi } from '@/services/userApi';
-import { ROLE_META, ROLE_OPTIONS } from '@/utils/roles';
+import { ROLE_META, ROLE_OPTIONS, ROLES } from '@/utils/roles';
 import { AppShell } from '@/components/layout/AppShell';
 import { Alert, Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -183,6 +183,25 @@ export function StaffManagementPage() {
       await fetchUsers();
     } catch (err) {
       setModalError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleToggleLabPublish(targetUser) {
+    if (submitting || targetUser.role !== ROLES.NURSE) return;
+    setSubmitting(true);
+    setPageError('');
+    setFeedback('');
+    const nextAllowed = !Boolean(targetUser.permissions?.canPublishLabResults);
+    try {
+      await userApi.updateUserPermissions(targetUser.id, nextAllowed);
+      setFeedback(
+        `${targetUser.fullName}: Lab Result Publishing ${nextAllowed ? 'granted' : 'revoked'}.`
+      );
+      await fetchUsers();
+    } catch (err) {
+      setPageError(err.details?.[0]?.message || err.message || 'Failed to update permissions.');
     } finally {
       setSubmitting(false);
     }
@@ -377,9 +396,20 @@ export function StaffManagementPage() {
                           </td>
                           <td className="px-4 py-3 font-mono text-xs text-slate-700">{u.email}</td>
                           <td className="px-4 py-3">
-                            <Badge tone={ROLE_BADGE_TONE[u.role] || 'slate'}>
-                              {ROLE_META[u.role]?.label || u.role}
-                            </Badge>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <Badge tone={ROLE_BADGE_TONE[u.role] || 'slate'}>
+                                {ROLE_META[u.role]?.label || u.role}
+                              </Badge>
+                              {u.role === ROLES.NURSE && (
+                                <Badge
+                                  tone={u.permissions?.canPublishLabResults ? 'emerald' : 'slate'}
+                                >
+                                  {u.permissions?.canPublishLabResults
+                                    ? 'Lab Publish: On'
+                                    : 'Lab Publish: Off'}
+                                </Badge>
+                              )}
+                            </div>
                           </td>
                           <td className="px-4 py-3">
                             <Badge tone={u.isActive ? 'emerald' : 'rose'}>
@@ -407,6 +437,18 @@ export function StaffManagementPage() {
                                 <Shield className="h-3.5 w-3.5" />
                                 Role
                               </Button>
+                              {u.role === ROLES.NURSE && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={submitting}
+                                  onClick={() => handleToggleLabPublish(u)}
+                                >
+                                  {u.permissions?.canPublishLabResults
+                                    ? 'Revoke Lab Publish'
+                                    : 'Grant Lab Publish'}
+                                </Button>
+                              )}
                               <Button
                                 size="sm"
                                 variant={u.isActive ? 'outline' : 'default'}

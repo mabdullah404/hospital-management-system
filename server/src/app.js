@@ -10,7 +10,10 @@ import { errorHandler, notFoundHandler } from './middlewares/errorHandler.js';
 import { createAuthRouter } from './routes/auth.routes.js';
 import { createAppointmentRouter } from './routes/appointment.routes.js';
 import { createEncounterRouter } from './routes/encounter.routes.js';
+import { createFileRouter } from './routes/file.routes.js';
+import { createLabRouter } from './routes/lab.routes.js';
 import { createPrescriptionRouter } from './routes/prescription.routes.js';
+import { createServiceRouter } from './routes/service.routes.js';
 import { createVitalsRouter } from './routes/vitals.routes.js';
 import { createDepartmentRouter } from './routes/department.routes.js';
 import { createDoctorRouter } from './routes/doctor.routes.js';
@@ -76,6 +79,9 @@ export function createApp() {
   app.use('/api/v1/vitals', createVitalsRouter());
   app.use('/api/v1/encounters', createEncounterRouter());
   app.use('/api/v1/prescriptions', createPrescriptionRouter());
+  app.use('/api/v1/services', createServiceRouter());
+  app.use('/api/v1/labs', createLabRouter());
+  app.use('/api/v1/files', createFileRouter());
   app.use('/api/v1/protected', createProtectedRouter());
 
   app.use(notFoundHandler);

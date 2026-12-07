@@ -5,6 +5,7 @@ import {
   getUser,
   getUsers,
   patchUser,
+  patchUserPermissions,
   patchUserRole,
   patchUserStatus,
   postUser,
@@ -17,6 +18,7 @@ import { updateProfileSchema } from '../validators/auth.validator.js';
 import {
   createUserSchema,
   listUsersQuerySchema,
+  updateUserPermissionsSchema,
   updateUserRoleSchema,
   updateUserSchema,
   updateUserStatusSchema,
@@ -73,6 +75,12 @@ export function createUserRouter() {
     '/:id/status',
     validateRequest({ params: userIdParamSchema, body: updateUserStatusSchema }),
     asyncHandler(patchUserStatus)
+  );
+
+  router.patch(
+    '/:id/permissions',
+    validateRequest({ params: userIdParamSchema, body: updateUserPermissionsSchema }),
+    asyncHandler(patchUserPermissions)
   );
 
   router.delete(

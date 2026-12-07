@@ -5,6 +5,7 @@ import {
   getUserById,
   listUsers,
   updateUser,
+  updateUserPermissions,
 } from '../services/user.service.js';
 
 export async function getUsers(req, res) {
@@ -49,6 +50,20 @@ export async function patchUserRole(req, res) {
   res.status(200).json({
     success: true,
     message: 'User role updated successfully',
+    data: { user },
+  });
+}
+
+export async function patchUserPermissions(req, res) {
+  const user = await updateUserPermissions(
+    req.params.id,
+    req.body.canPublishLabResults,
+    req.user.id,
+    req.ip
+  );
+  res.status(200).json({
+    success: true,
+    message: 'User permissions updated successfully',
     data: { user },
   });
 }

@@ -70,3 +70,11 @@ export const updateUserStatusSchema = z
     isActive: z.boolean({ required_error: 'isActive boolean is required' }),
   })
   .strict();
+
+export const updateUserPermissionsSchema = z
+  .object({
+    canPublishLabResults: z.boolean({
+      required_error: 'canPublishLabResults boolean is required',
+    }),
+  })
+  .strict();

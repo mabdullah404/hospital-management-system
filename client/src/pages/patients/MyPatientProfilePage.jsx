@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { FileText, HeartPulse, Phone, Pill, Save } from 'lucide-react';
+import { Download, FileText, FlaskConical, HeartPulse, Phone, Pill, Save } from 'lucide-react';
+import { labApi } from '@/services/labApi';
 import { medicalRecordsApi } from '@/services/medicalRecordsApi';
 import { patientApi } from '@/services/patientApi';
 import { AppShell } from '@/components/layout/AppShell';
@@ -456,6 +457,75 @@ export function MyPatientProfilePage() {
                           </ul>
                           {rx.notes && (
                             <p className="mt-1.5 text-slate-600">Notes: {rx.notes}</p>
+                          )}
+                        </div>
+                      ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card id="labs">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <FlaskConical className="h-4 w-4 text-blue-600" />
+                  Laboratory Reports
+                </CardTitle>
+                <CardDescription>
+                  Read-only published laboratory results and downloadable attachments.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {!emr?.labOrders?.filter((l) => l.status === 'Published').length ? (
+                  <p className="text-sm text-slate-500">No published laboratory reports yet.</p>
+                ) : (
+                  <div className="space-y-3">
+                    {emr.labOrders
+                      .filter((l) => l.status === 'Published')
+                      .map((lab) => (
+                        <div
+                          key={lab.id}
+                          className="rounded-lg border border-slate-200 bg-white p-3 text-xs"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-mono font-semibold text-slate-900">
+                              {lab.orderNo} — {lab.testName}
+                            </span>
+                            <Badge tone="emerald">Published</Badge>
+                          </div>
+                          <p className="mt-1 text-slate-500">
+                            {lab.publisher?.fullName || 'Clinical Team'} •{' '}
+                            {formatDate(lab.publishedAt)}
+                          </p>
+                          {lab.results?.length > 0 && (
+                            <ul className="mt-2 space-y-1 text-slate-700">
+                              {lab.results.map((r, idx) => (
+                                <li key={idx}>
+                                  <strong>{r.parameter}:</strong> {r.value} {r.unit}{' '}
+                                  {r.referenceRange ? `(Ref: ${r.referenceRange})` : ''} —{' '}
+                                  <span>{r.flag}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                          {lab.interpretation && (
+                            <p className="mt-1.5 text-slate-600">
+                              Interpretation: {lab.interpretation}
+                            </p>
+                          )}
+                          {lab.attachments?.length > 0 && (
+                            <div className="mt-2 flex flex-wrap gap-2">
+                              {lab.attachments.map((att) => (
+                                <a
+                                  key={att.id}
+                                  href={labApi.getFileDownloadUrl(att.id)}
+                                  className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-1 font-medium text-blue-700 hover:bg-blue-50"
+                                >
+                                  <Download className="h-3 w-3" />
+                                  {att.originalName}
+                                </a>
+                              ))}
+                            </div>
                           )}
                         </div>
                       ))}

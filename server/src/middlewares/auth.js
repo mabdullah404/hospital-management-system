@@ -46,6 +46,9 @@ export async function requireAuth(req, _res, next) {
       role: user.role,
       phone: user.phone,
       isActive: user.isActive,
+      permissions: {
+        canPublishLabResults: Boolean(user.permissions?.canPublishLabResults),
+      },
       tokenVersion: user.tokenVersion,
       lastLoginAt: user.lastLoginAt,
       createdAt: user.createdAt,

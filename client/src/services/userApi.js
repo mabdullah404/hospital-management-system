@@ -39,4 +39,10 @@ export const userApi = {
       method: 'PATCH',
       body: { isActive },
     }),
+
+  updateUserPermissions: (id, canPublishLabResults) =>
+    apiRequest(`/users/${id}/permissions`, {
+      method: 'PATCH',
+      body: { canPublishLabResults },
+    }),
 };
