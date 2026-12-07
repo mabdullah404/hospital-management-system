@@ -17,6 +17,7 @@ import { MyPatientProfilePage } from '@/pages/patients/MyPatientProfilePage';
 import { AppointmentsPage } from '@/pages/appointments/AppointmentsPage';
 import { PatientAppointmentsPage } from '@/pages/appointments/PatientAppointmentsPage';
 import { DoctorEmrPage } from '@/pages/emr/DoctorEmrPage';
+import { PrescriptionsPage } from '@/pages/prescriptions/PrescriptionsPage';
 import { ProfilePage } from '@/pages/ProfilePage';
 import { UnauthorizedPage } from '@/pages/UnauthorizedPage';
 
@@ -44,6 +45,7 @@ export function App() {
             <Route element={<RoleRoute allowedRoles={[ROLES.DOCTOR]} />}>
               <Route path="/app/doctor" element={<RoleDashboardShellPage />} />
               <Route path="/app/emr" element={<DoctorEmrPage />} />
+              <Route path="/app/prescriptions" element={<PrescriptionsPage />} />
             </Route>
 
             <Route element={<RoleRoute allowedRoles={[ROLES.RECEPTIONIST]} />}>

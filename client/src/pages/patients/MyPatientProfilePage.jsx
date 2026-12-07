@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { FileText, HeartPulse, Phone, Save } from 'lucide-react';
+import { FileText, HeartPulse, Phone, Pill, Save } from 'lucide-react';
 import { medicalRecordsApi } from '@/services/medicalRecordsApi';
 import { patientApi } from '@/services/patientApi';
 import { AppShell } from '@/components/layout/AppShell';
@@ -412,6 +412,57 @@ export function MyPatientProfilePage() {
                 </CardContent>
               </Card>
             </div>
+
+            <Card id="prescriptions">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Pill className="h-4 w-4 text-emerald-600" />
+                  Prescription History
+                </CardTitle>
+                <CardDescription>
+                  Read-only finalized digital prescriptions issued by your care team.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {!emr?.prescriptions?.filter((rx) => rx.status === 'Finalized').length ? (
+                  <p className="text-sm text-slate-500">No finalized prescriptions yet.</p>
+                ) : (
+                  <div className="space-y-3">
+                    {emr.prescriptions
+                      .filter((rx) => rx.status === 'Finalized')
+                      .map((rx) => (
+                        <div
+                          key={rx.id}
+                          className="rounded-lg border border-slate-200 bg-white p-3 text-xs"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-mono font-semibold text-slate-900">
+                              {rx.prescriptionNo}
+                            </span>
+                            <Badge tone="emerald">Finalized</Badge>
+                          </div>
+                          <p className="mt-1 text-slate-500">
+                            {rx.doctor?.fullName || 'Prescribing Clinician'} •{' '}
+                            {formatDate(rx.finalizedAt)}
+                          </p>
+                          <ul className="mt-2 space-y-1 text-slate-700">
+                            {rx.medications.map((med, idx) => (
+                              <li key={idx}>
+                                <strong>{med.name}</strong> — {med.dosage} • {med.frequency} •{' '}
+                                {med.duration} • {med.route}
+                                {med.instructions ? ` (${med.instructions})` : ''}
+                              </li>
+                            ))}
+                          </ul>
+                          {rx.notes && (
+                            <p className="mt-1.5 text-slate-600">Notes: {rx.notes}</p>
+                          )}
+                        </div>
+                      ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
           </>
         )}
       </div>

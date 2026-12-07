@@ -82,7 +82,7 @@ export function getSidebarItemsForRole(role) {
       { label: 'Patients', to: '/app/patients', implemented: true, exact: false },
       { label: 'My Appointments', to: '/app/appointments', implemented: true, exact: false },
       { label: 'Patient EMR', to: '/app/emr', implemented: true, exact: false },
-      { label: 'Prescriptions', to: home, implemented: false, exact: true },
+      { label: 'Prescriptions', to: '/app/prescriptions', implemented: true, exact: false },
       { label: 'Lab Orders', to: home, implemented: false, exact: true },
     ],
     [ROLES.RECEPTIONIST]: [
@@ -109,7 +109,7 @@ export function getSidebarItemsForRole(role) {
       { label: 'My Health Home', to: home, implemented: true, exact: true },
       { label: 'My Health Record', to: '/app/patient/record', implemented: true, exact: true },
       { label: 'My Appointments', to: '/app/patient/appointments', implemented: true, exact: false },
-      { label: 'Prescriptions', to: home, implemented: false, exact: true },
+      { label: 'Prescriptions', to: '/app/patient/record#prescriptions', implemented: true, exact: false },
       { label: 'Lab Reports', to: home, implemented: false, exact: true },
       { label: 'My Billing', to: home, implemented: false, exact: true },
     ],

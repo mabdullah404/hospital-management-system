@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ShieldCheck, UserCheck, Users } from 'lucide-react';
+import { Pill, ShieldCheck, UserCheck, Users } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { authApi } from '@/services/authApi';
 import { ROLE_META, ROLES } from '@/utils/roles';
@@ -247,11 +247,40 @@ export function RoleDashboardShellPage() {
           </Card>
         )}
 
+        {[ROLES.DOCTOR, ROLES.PATIENT].includes(user?.role) && (
+          <Card className="border-emerald-200 bg-emerald-50/40">
+            <CardHeader className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+              <div>
+                <CardTitle className="flex items-center gap-2">
+                  <Pill className="h-5 w-5 text-emerald-600" />
+                  Module 7: Prescription Management
+                </CardTitle>
+                <CardDescription className="mt-1">
+                  {user?.role === ROLES.DOCTOR
+                    ? 'Create digital prescriptions, manage Draft orders, and finalize patient medications.'
+                    : 'View your finalized digital prescriptions and medication instructions.'}
+                </CardDescription>
+              </div>
+              <Link
+                to={
+                  user?.role === ROLES.DOCTOR
+                    ? '/app/prescriptions'
+                    : '/app/patient/record#prescriptions'
+                }
+              >
+                <Button>
+                  {user?.role === ROLES.DOCTOR ? 'Open Prescriptions' : 'View Prescriptions'}
+                </Button>
+              </Link>
+            </CardHeader>
+          </Card>
+        )}
+
         <Card>
           <CardHeader>
             <CardTitle>Upcoming Modules in Development Order</CardTitle>
             <CardDescription>
-              Remaining hospital modules (Prescriptions, Labs, Pharmacy, Billing, Admissions,
+              Remaining hospital modules (Labs, Pharmacy, Billing, Admissions,
               Reports, and Gemini AI) will be built sequentially one approved module at a time.
             </CardDescription>
           </CardHeader>

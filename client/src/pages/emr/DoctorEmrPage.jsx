@@ -7,6 +7,7 @@ import {
   FileCheck2,
   HeartPulse,
   Lock,
+  Pill,
   Plus,
   RefreshCw,
   Stethoscope,
@@ -17,6 +18,7 @@ import { medicalRecordsApi } from '@/services/medicalRecordsApi';
 import { patientApi } from '@/services/patientApi';
 import { AppShell } from '@/components/layout/AppShell';
 import { VitalsCaptureModal } from '@/components/medical/VitalsCaptureModal';
+import { PrescriptionFormModal } from '@/components/prescriptions/PrescriptionFormModal';
 import { Alert, Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -115,6 +117,10 @@ export function DoctorEmrPage() {
 
   // Vitals modal
   const [vitalsOpen, setVitalsOpen] = useState(false);
+
+  // Prescription modal
+  const [rxModalOpen, setRxModalOpen] = useState(false);
+  const [editingRx, setEditingRx] = useState(null);
 
   const loadAuthorizedCatalog = useCallback(async () => {
     setCatalogLoading(true);
@@ -836,6 +842,108 @@ export function DoctorEmrPage() {
                   </CardContent>
                 </Card>
               </div>
+
+              {/* Consolidated Prescriptions (TD-03) */}
+              <Card>
+                <CardHeader className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                  <div>
+                    <CardTitle className="flex items-center gap-2 text-base">
+                      <Pill className="h-4 w-4 text-emerald-600" />
+                      Prescriptions ({emr.prescriptions?.length || 0})
+                    </CardTitle>
+                    <CardDescription>
+                      Digital medication orders linked to this patient&apos;s encounters.
+                    </CardDescription>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={
+                      !(emr.encounters || []).some(
+                        (enc) =>
+                          enc.status === 'Finalized' ||
+                          (enc.status === 'Draft' && enc.doctorId === user?.id)
+                      )
+                    }
+                    onClick={() => {
+                      setEditingRx(null);
+                      setRxModalOpen(true);
+                    }}
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    New Prescription
+                  </Button>
+                </CardHeader>
+                <CardContent>
+                  {!emr.prescriptions?.length ? (
+                    <p className="text-sm text-slate-500">
+                      No prescriptions recorded yet for this patient.
+                    </p>
+                  ) : (
+                    <div className="space-y-3">
+                      {emr.prescriptions.map((rx) => {
+                        const isOwnDraft = rx.status === 'Draft' && rx.doctorId === user?.id;
+                        return (
+                          <div
+                            key={rx.id}
+                            className="rounded-lg border border-slate-200 bg-white p-3 text-xs"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-mono font-semibold text-slate-900">
+                                  {rx.prescriptionNo}
+                                </span>
+                                <Badge tone={rx.status === 'Finalized' ? 'emerald' : 'amber'}>
+                                  {rx.status}
+                                </Badge>
+                                {rx.status === 'Finalized' && (
+                                  <span className="inline-flex items-center gap-1 text-emerald-700">
+                                    <Lock className="h-3 w-3" />
+                                    Read-Only
+                                  </span>
+                                )}
+                              </div>
+                              {isOwnDraft && (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => {
+                                    setEditingRx(rx);
+                                    setRxModalOpen(true);
+                                  }}
+                                >
+                                  <Edit2 className="h-3 w-3" />
+                                  Edit Draft
+                                </Button>
+                              )}
+                            </div>
+                            <p className="mt-1 text-slate-500">
+                              {rx.doctor?.fullName || 'Prescribing Clinician'} •{' '}
+                              {rx.encounter?.encounterNo ? `${rx.encounter.encounterNo} • ` : ''}
+                              {formatDateTime(
+                                rx.status === 'Finalized' ? rx.finalizedAt : rx.createdAt
+                              )}
+                            </p>
+                            <ul className="mt-2 space-y-1 text-slate-700">
+                              {rx.medications.map((m, idx) => (
+                                <li key={idx}>
+                                  <strong>{m.name}</strong> ({m.dosage}) — {m.frequency},{' '}
+                                  {m.duration}, {m.route}
+                                  {m.instructions ? ` (${m.instructions})` : ''}
+                                </li>
+                              ))}
+                            </ul>
+                            {rx.notes && (
+                              <p className="mt-1.5 text-slate-600">Notes: {rx.notes}</p>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
             </>
           )
         )}
@@ -849,6 +957,24 @@ export function DoctorEmrPage() {
         appointmentId={selectedAppointmentId || null}
         onSuccess={() => {
           setFeedback('Vital signs recorded successfully.');
+          loadEmr(selectedPatientId);
+        }}
+      />
+
+      <PrescriptionFormModal
+        open={rxModalOpen}
+        onClose={() => setRxModalOpen(false)}
+        existingPrescription={editingRx}
+        eligibleEncounters={(emr?.encounters || []).filter(
+          (enc) =>
+            enc.status === 'Finalized' || (enc.status === 'Draft' && enc.doctorId === user?.id)
+        )}
+        onSuccess={(saved) => {
+          setFeedback(
+            saved?.status === 'Finalized'
+              ? `Finalized prescription ${saved?.prescriptionNo || ''}.`
+              : `Saved Draft prescription ${saved?.prescriptionNo || ''}.`
+          );
           loadEmr(selectedPatientId);
         }}
       />
