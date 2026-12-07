@@ -273,4 +273,40 @@ describe('MediCare HMS Auth, HTTP-Only Cookies, Validation & RBAC', () => {
     assert.equal(unknownRes.body.error.code, 'NOT_FOUND');
     assert.ok(unknownRes.body.requestId);
   });
+
+  it('creates linked Patient MRN record on self-registration, supports /patients/me & subsequent login, and rejects invalid payloads', async () => {
+    const invalidRes = await request(app).post('/api/v1/auth/register').send({
+      fullName: 'A',
+      email: 'not-an-email',
+      password: 'short',
+    });
+    assert.equal(invalidRes.status, 400);
+    assert.equal(invalidRes.body.error.code, 'BAD_REQUEST');
+
+    const agent = request.agent(app);
+    const regRes = await agent.post('/api/v1/auth/register').send({
+      fullName: 'SelfReg Patient',
+      email: 'selfreg@medicare.local',
+      password: 'Password123',
+      phone: '+8801711223344',
+    });
+    assert.equal(regRes.status, 201);
+    assert.equal(regRes.body.data.user.role, ROLES.PATIENT);
+
+    const mePatientRes = await agent.get('/api/v1/patients/me');
+    assert.equal(mePatientRes.status, 200);
+    assert.match(mePatientRes.body.data.patient.mrn, /^MRN-\d{4}-\d{4}$/);
+    assert.equal(mePatientRes.body.data.patient.userId, regRes.body.data.user.id);
+
+    await agent.post('/api/v1/auth/logout');
+    const loginAgent = request.agent(app);
+    const loginRes = await loginAgent.post('/api/v1/auth/login').send({
+      email: 'selfreg@medicare.local',
+      password: 'Password123',
+    });
+    assert.equal(loginRes.status, 200);
+    const loginCookie = loginRes.headers['set-cookie']?.[0] || '';
+    assert.match(loginCookie, /medicare_token=/);
+    assert.match(loginCookie, /HttpOnly/i);
+  });
 });

@@ -1,4 +1,6 @@
 import bcrypt from 'bcryptjs';
+import { generateSequenceId } from '../models/Counter.js';
+import { Patient } from '../models/Patient.js';
 import { User } from '../models/User.js';
 import {
   AuthenticationError,
@@ -10,13 +12,16 @@ import {
 import { AUDIT_DOMAINS, AUDIT_OUTCOMES, ROLES } from '../utils/constants.js';
 import { signAuthToken } from '../utils/jwt.js';
 import { recordAuditEvent } from './audit.service.js';
+import { executeWithOptionalTransaction } from './patient.service.js';
 
 function getSaltRounds() {
   return process.env.NODE_ENV === 'test' ? 6 : 12;
 }
 
 /**
- * Self-register a new Patient account (role is always hardcoded to 'patient').
+ * Self-register a new Patient account (role is always hardcoded to 'patient')
+ * along with a linked provisional Patient MRN record so /patients/me and
+ * appointment booking work immediately without orphan User records.
  */
 export async function registerPatient({ fullName, email, password, phone = null }, ipAddress = null) {
   const normalizedEmail = email.trim().toLowerCase();
@@ -27,16 +32,109 @@ export async function registerPatient({ fullName, email, password, phone = null 
   }
 
   const passwordHash = await bcrypt.hash(password, getSaltRounds());
+  const trimmedFullName = fullName.trim();
+  const nameParts = trimmedFullName.split(/\s+/).filter(Boolean);
+  const firstName = (nameParts[0] || 'Patient').slice(0, 60);
+  const lastName = (nameParts.length > 1 ? nameParts.slice(1).join(' ') : 'Patient').slice(0, 60);
+  const normalizedPhone = phone ? phone.trim() : '';
+  const patientPhone = normalizedPhone.length >= 6 ? normalizedPhone : 'Not provided';
 
-  const user = await User.create({
-    fullName: fullName.trim(),
-    email: normalizedEmail,
-    passwordHash,
-    role: ROLES.PATIENT,
-    phone: phone ? phone.trim() : null,
-    isActive: true,
-    tokenVersion: 0,
-  });
+  async function persistPortalPatient(session = null) {
+    let createdUser;
+    try {
+      const [userDoc] = await User.create(
+        [
+          {
+            fullName: trimmedFullName,
+            email: normalizedEmail,
+            passwordHash,
+            role: ROLES.PATIENT,
+            phone: normalizedPhone || null,
+            isActive: true,
+            tokenVersion: 0,
+          },
+        ],
+        session ? { session } : undefined
+      );
+      createdUser = userDoc;
+    } catch (err) {
+      if (err?.code === 11000) {
+        throw new ConflictError('An account with this email already exists.');
+      }
+      throw err;
+    }
+
+    const mrn = await generateSequenceId('MRN', { session });
+    const [createdPatient] = await Patient.create(
+      [
+        {
+          mrn,
+          userId: createdUser._id,
+          firstName,
+          lastName,
+          dateOfBirth: new Date('1900-01-01T00:00:00.000Z'),
+          gender: 'prefer_not_to_say',
+          bloodGroup: 'Unknown',
+          phone: patientPhone,
+          email: normalizedEmail,
+          registeredBy: createdUser._id,
+          isActive: true,
+        },
+      ],
+      session ? { session } : undefined
+    );
+
+    return { user: createdUser, patient: createdPatient };
+  }
+
+  async function persistWithCompensatingRollback() {
+    let createdUser = null;
+    try {
+      const [userDoc] = await User.create([
+        {
+          fullName: trimmedFullName,
+          email: normalizedEmail,
+          passwordHash,
+          role: ROLES.PATIENT,
+          phone: normalizedPhone || null,
+          isActive: true,
+          tokenVersion: 0,
+        },
+      ]);
+      createdUser = userDoc;
+    } catch (err) {
+      if (err?.code === 11000) {
+        throw new ConflictError('An account with this email already exists.');
+      }
+      throw err;
+    }
+
+    try {
+      const mrn = await generateSequenceId('MRN');
+      const createdPatient = await Patient.create({
+        mrn,
+        userId: createdUser._id,
+        firstName,
+        lastName,
+        dateOfBirth: new Date('1900-01-01T00:00:00.000Z'),
+        gender: 'prefer_not_to_say',
+        bloodGroup: 'Unknown',
+        phone: patientPhone,
+        email: normalizedEmail,
+        registeredBy: createdUser._id,
+        isActive: true,
+      });
+      return { user: createdUser, patient: createdPatient };
+    } catch (err) {
+      await User.deleteOne({ _id: createdUser._id }).catch(() => {});
+      throw err;
+    }
+  }
+
+  const { user, patient } = await executeWithOptionalTransaction(
+    persistPortalPatient,
+    persistWithCompensatingRollback
+  );
 
   await recordAuditEvent({
     actorId: user._id,
@@ -46,6 +144,7 @@ export async function registerPatient({ fullName, email, password, phone = null 
     resourceType: 'User',
     resourceId: user._id,
     outcome: AUDIT_OUTCOMES.SUCCESS,
+    metadata: { patientId: String(patient._id), mrn: patient.mrn },
     ipAddress,
   });
 
