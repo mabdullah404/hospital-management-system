@@ -25,6 +25,7 @@ export function getEnv() {
   const cookieName = process.env.COOKIE_NAME || DEFAULT_COOKIE_NAME;
   const rawClientUrl = process.env.CLIENT_URL || '';
   const clientUrl = rawClientUrl || 'http://localhost:5173';
+  const facilityTimeZone = process.env.FACILITY_TIMEZONE || 'Asia/Dhaka';
   const allowedOrigins = clientUrl
     .split(',')
     .map((origin) => origin.trim().replace(/\/+$/, ''))
@@ -53,6 +54,7 @@ export function getEnv() {
     cookieName,
     clientUrl: allowedOrigins[0] || 'http://localhost:5173',
     allowedOrigins,
+    facilityTimeZone,
     trustProxy: process.env.TRUST_PROXY === 'true' || isProd,
   });
 }

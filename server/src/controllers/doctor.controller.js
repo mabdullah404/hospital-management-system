@@ -1,5 +1,6 @@
 import {
   createDoctor,
+  getDoctorAvailability,
   getDoctorById,
   listDoctors,
   listPublicDoctors,
@@ -60,5 +61,14 @@ export async function putDoctorSchedule(req, res) {
     success: true,
     message: 'Doctor schedule updated successfully',
     data: { doctor },
+  });
+}
+
+export async function getDoctorAvailabilityHandler(req, res) {
+  const availability = await getDoctorAvailability(req.params.id, req.query.date);
+  res.status(200).json({
+    success: true,
+    message: 'Doctor availability retrieved successfully',
+    data: availability,
   });
 }

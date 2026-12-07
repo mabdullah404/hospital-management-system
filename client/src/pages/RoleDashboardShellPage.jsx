@@ -181,11 +181,40 @@ export function RoleDashboardShellPage() {
           </CardHeader>
         </Card>
 
+        {user?.role !== ROLES.ACCOUNTANT && (
+          <Card className="border-blue-200 bg-blue-50/40">
+            <CardHeader className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+              <div>
+                <CardTitle className="flex items-center gap-2">
+                  <Users className="h-5 w-5 text-blue-600" />
+                  Module 5: Appointment Management
+                </CardTitle>
+                <CardDescription className="mt-1">
+                  {user?.role === ROLES.PATIENT
+                    ? 'Book consultations, view available slots, reschedule, or cancel visits.'
+                    : user?.role === ROLES.SUPER_ADMIN
+                      ? 'View read-only outpatient appointment volume and scheduling summary.'
+                      : 'Manage outpatient booking, triage queues, and consultation status.'}
+                </CardDescription>
+              </div>
+              <Link
+                to={
+                  user?.role === ROLES.PATIENT ? '/app/patient/appointments' : '/app/appointments'
+                }
+              >
+                <Button>
+                  {user?.role === ROLES.PATIENT ? 'Open My Appointments' : 'Open Appointments'}
+                </Button>
+              </Link>
+            </CardHeader>
+          </Card>
+        )}
+
         <Card>
           <CardHeader>
             <CardTitle>Upcoming Modules in Development Order</CardTitle>
             <CardDescription>
-              Remaining hospital modules (Appointments, EMR,
+              Remaining hospital modules (EMR,
               Prescriptions, Labs, Pharmacy, Billing, Admissions, Reports, and Gemini AI) will be
               built sequentially one approved module at a time.
             </CardDescription>

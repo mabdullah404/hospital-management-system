@@ -14,6 +14,8 @@ import { DoctorDirectoryPage } from '@/pages/public/DoctorDirectoryPage';
 import { PatientsDirectoryPage } from '@/pages/patients/PatientsDirectoryPage';
 import { PatientDetailPage } from '@/pages/patients/PatientDetailPage';
 import { MyPatientProfilePage } from '@/pages/patients/MyPatientProfilePage';
+import { AppointmentsPage } from '@/pages/appointments/AppointmentsPage';
+import { PatientAppointmentsPage } from '@/pages/appointments/PatientAppointmentsPage';
 import { ProfilePage } from '@/pages/ProfilePage';
 import { UnauthorizedPage } from '@/pages/UnauthorizedPage';
 
@@ -85,9 +87,25 @@ export function App() {
               <Route path="/app/patients/:id" element={<PatientDetailPage />} />
             </Route>
 
+            <Route
+              element={
+                <RoleRoute
+                  allowedRoles={[
+                    ROLES.SUPER_ADMIN,
+                    ROLES.RECEPTIONIST,
+                    ROLES.DOCTOR,
+                    ROLES.NURSE,
+                  ]}
+                />
+              }
+            >
+              <Route path="/app/appointments" element={<AppointmentsPage />} />
+            </Route>
+
             <Route element={<RoleRoute allowedRoles={[ROLES.PATIENT]} />}>
               <Route path="/app/patient" element={<RoleDashboardShellPage />} />
               <Route path="/app/patient/record" element={<MyPatientProfilePage />} />
+              <Route path="/app/patient/appointments" element={<PatientAppointmentsPage />} />
             </Route>
           </Route>
 

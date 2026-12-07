@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   getDoctor,
+  getDoctorAvailabilityHandler,
   getDoctors,
   getPublicDoctors,
   patchDoctor,
@@ -13,6 +14,7 @@ import { asyncHandler } from '../utils/asyncHandler.js';
 import { ROLE_LIST, ROLES } from '../utils/constants.js';
 import {
   createDoctorSchema,
+  doctorAvailabilityQuerySchema,
   doctorIdParamSchema,
   listDoctorsQuerySchema,
   listPublicDoctorsQuerySchema,
@@ -38,6 +40,13 @@ export function createDoctorRouter() {
     requireRole(...ROLE_LIST),
     validateRequest({ query: listDoctorsQuerySchema }),
     asyncHandler(getDoctors)
+  );
+
+  router.get(
+    '/:id/availability',
+    requireRole(...ROLE_LIST),
+    validateRequest({ params: doctorIdParamSchema, query: doctorAvailabilityQuerySchema }),
+    asyncHandler(getDoctorAvailabilityHandler)
   );
 
   router.get(

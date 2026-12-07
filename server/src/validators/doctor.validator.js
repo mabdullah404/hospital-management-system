@@ -7,6 +7,13 @@ export const doctorIdParamSchema = z.object({
   id: z.string().regex(objectIdRegex, 'Invalid doctor ID format'),
 });
 
+export const doctorAvailabilityQuerySchema = z.object({
+  date: z
+    .string({ required_error: 'date query parameter is required (YYYY-MM-DD)' })
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'date must follow strict YYYY-MM-DD format'),
+});
+
 const weeklyScheduleSlotSchema = z
   .object({
     dayOfWeek: z

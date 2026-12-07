@@ -11,6 +11,7 @@
     "seed:patients": "node src/seeds/seedPatients.js",
     "seed:departments": "node src/seeds/seedDepartments.js",
     "seed:doctors": "node src/seeds/seedDoctors.js",
+    "seed:appointments": "node src/seeds/seedAppointments.js",
     "test": "node --test tests/**/*.test.js"
   },
   "dependencies": {

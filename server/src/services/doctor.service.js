@@ -4,11 +4,19 @@ import {
   NotFoundError,
   ValidationError,
 } from '../errors/AppError.js';
+import { ACTIVE_APPOINTMENT_STATUSES, Appointment } from '../models/Appointment.js';
 import { Department } from '../models/Department.js';
 import { DoctorProfile } from '../models/DoctorProfile.js';
 import { User } from '../models/User.js';
 import { AUDIT_DOMAINS, AUDIT_OUTCOMES, ROLES } from '../utils/constants.js';
 import { buildPaginationMeta, escapeRegex, parsePagination } from '../utils/pagination.js';
+import {
+  facilityLocalToUtcDate,
+  getFacilityTimeZone,
+  hhmmToMinutes,
+  minutesToHHmm,
+  parseStrictDateString,
+} from '../utils/timezone.js';
 import { recordAuditEvent } from './audit.service.js';
 
 function toDepartmentSummary(dept) {
@@ -517,4 +525,119 @@ export async function updateDoctorSchedule(doctorId, payload, actor, ipAddress =
     .lean();
 
   return toDoctorDto(populated);
+}
+
+/**
+ * Compute fixed available appointment slots for an active DoctorProfile on a strict
+ * YYYY-MM-DD facility calendar date, converted to UTC and excluding past or booked slots.
+ */
+export async function getDoctorAvailability(
+  doctorProfileId,
+  dateStr,
+  { excludeAppointmentId = null, timeZone = getFacilityTimeZone() } = {}
+) {
+  const { dateStr: normalizedDate, dayOfWeek } = parseStrictDateString(dateStr);
+
+  const profile = await DoctorProfile.findById(doctorProfileId)
+    .populate('userId', 'fullName role isActive')
+    .populate('departmentId', 'code name isActive')
+    .lean();
+
+  if (
+    !profile ||
+    !profile.isActive ||
+    !profile.userId?.isActive ||
+    profile.userId?.role !== ROLES.DOCTOR ||
+    !profile.departmentId?.isActive
+  ) {
+    throw new NotFoundError('Active doctor profile not found');
+  }
+
+  const slotDurationMinutes = Number(profile.slotDurationMinutes || 20);
+  const daySchedule = (profile.weeklySchedule || []).find(
+    (slot) => slot.dayOfWeek === dayOfWeek && slot.isAvailable
+  );
+
+  if (!daySchedule) {
+    return {
+      doctorProfileId: String(profile._id),
+      doctorId: String(profile.userId._id),
+      departmentId: String(profile.departmentId._id),
+      date: normalizedDate,
+      timeZone,
+      slotDurationMinutes,
+      availableSlots: [],
+    };
+  }
+
+  const startMin = hhmmToMinutes(daySchedule.startTime);
+  const endMin = hhmmToMinutes(daySchedule.endTime);
+
+  const candidateSlots = [];
+  for (let current = startMin; current + slotDurationMinutes <= endMin; current += slotDurationMinutes) {
+    const localStart = minutesToHHmm(current);
+    const localEnd = minutesToHHmm(current + slotDurationMinutes);
+    const startUtc = facilityLocalToUtcDate(normalizedDate, localStart, timeZone);
+    const endUtc = facilityLocalToUtcDate(normalizedDate, localEnd, timeZone);
+    candidateSlots.push({ localStart, localEnd, startUtc, endUtc });
+  }
+
+  if (candidateSlots.length === 0) {
+    return {
+      doctorProfileId: String(profile._id),
+      doctorId: String(profile.userId._id),
+      departmentId: String(profile.departmentId._id),
+      date: normalizedDate,
+      timeZone,
+      slotDurationMinutes,
+      availableSlots: [],
+    };
+  }
+
+  const windowStartUtc = candidateSlots[0].startUtc;
+  const windowEndUtc = candidateSlots[candidateSlots.length - 1].endUtc;
+
+  const activeBookingsFilter = {
+    doctorId: profile.userId._id,
+    status: { $in: [...ACTIVE_APPOINTMENT_STATUSES] },
+    scheduledStart: { $lt: windowEndUtc },
+    scheduledEnd: { $gt: windowStartUtc },
+  };
+  if (excludeAppointmentId) {
+    activeBookingsFilter._id = { $ne: excludeAppointmentId };
+  }
+
+  const activeBookings = await Appointment.find(activeBookingsFilter)
+    .select('scheduledStart scheduledEnd')
+    .lean();
+
+  const nowMs = Date.now();
+  const availableSlots = candidateSlots
+    .filter((slot) => {
+      if (slot.startUtc.getTime() <= nowMs) {
+        return false;
+      }
+      const hasOverlap = activeBookings.some(
+        (booking) =>
+          booking.scheduledStart < slot.endUtc && booking.scheduledEnd > slot.startUtc
+      );
+      return !hasOverlap;
+    })
+    .map((slot) => ({
+      slotId: slot.startUtc.toISOString(),
+      start: slot.startUtc.toISOString(),
+      end: slot.endUtc.toISOString(),
+      localStart: slot.localStart,
+      localEnd: slot.localEnd,
+    }));
+
+  return {
+    doctorProfileId: String(profile._id),
+    doctorId: String(profile.userId._id),
+    departmentId: String(profile.departmentId._id),
+    date: normalizedDate,
+    timeZone,
+    slotDurationMinutes,
+    availableSlots,
+  };
 }

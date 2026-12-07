@@ -69,6 +69,7 @@ export function getSidebarItemsForRole(role) {
       { label: 'Patients', to: '/app/patients', implemented: true, exact: false },
       { label: 'Departments', to: '/app/admin/departments', implemented: true, exact: false },
       { label: 'Doctors', to: '/app/admin/doctors', implemented: true, exact: false },
+      { label: 'Appointments', to: '/app/appointments', implemented: true, exact: false },
       { label: 'Service Catalog', to: home, implemented: false, exact: true },
       { label: 'Audit Logs', to: home, implemented: false, exact: true },
       { label: 'My Profile & Security', to: '/app/profile', implemented: true, exact: true },
@@ -79,7 +80,7 @@ export function getSidebarItemsForRole(role) {
     [ROLES.DOCTOR]: [
       { label: 'Dashboard', to: home, implemented: true, exact: true },
       { label: 'Patients', to: '/app/patients', implemented: true, exact: false },
-      { label: 'My Appointments', to: home, implemented: false, exact: true },
+      { label: 'My Appointments', to: '/app/appointments', implemented: true, exact: false },
       { label: 'Patient EMR', to: home, implemented: false, exact: true },
       { label: 'Prescriptions', to: home, implemented: false, exact: true },
       { label: 'Lab Orders', to: home, implemented: false, exact: true },
@@ -87,13 +88,13 @@ export function getSidebarItemsForRole(role) {
     [ROLES.RECEPTIONIST]: [
       { label: 'Front Desk', to: home, implemented: true, exact: true },
       { label: 'Patients', to: '/app/patients', implemented: true, exact: false },
-      { label: 'Appointments', to: home, implemented: false, exact: true },
+      { label: 'Appointments', to: '/app/appointments', implemented: true, exact: false },
       { label: 'Front-Desk Billing', to: home, implemented: false, exact: true },
     ],
     [ROLES.NURSE]: [
       { label: 'Triage & Ward', to: home, implemented: true, exact: true },
       { label: 'Patients', to: '/app/patients', implemented: true, exact: false },
-      { label: 'Triage Queue', to: home, implemented: false, exact: true },
+      { label: 'Triage Queue', to: '/app/appointments', implemented: true, exact: false },
       { label: 'Lab Samples', to: home, implemented: false, exact: true },
       { label: 'Inpatient Wards', to: home, implemented: false, exact: true },
     ],
@@ -107,7 +108,7 @@ export function getSidebarItemsForRole(role) {
     [ROLES.PATIENT]: [
       { label: 'My Health Home', to: home, implemented: true, exact: true },
       { label: 'My Health Record', to: '/app/patient/record', implemented: true, exact: true },
-      { label: 'My Appointments', to: home, implemented: false, exact: true },
+      { label: 'My Appointments', to: '/app/patient/appointments', implemented: true, exact: false },
       { label: 'Prescriptions', to: home, implemented: false, exact: true },
       { label: 'Lab Reports', to: home, implemented: false, exact: true },
       { label: 'My Billing', to: home, implemented: false, exact: true },
