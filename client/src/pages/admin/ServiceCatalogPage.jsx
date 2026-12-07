@@ -37,6 +37,7 @@ export function ServiceCatalogPage() {
   const [feedback, setFeedback] = useState('');
 
   const [createOpen, setCreateOpen] = useState(false);
+  const [editingSvc, setEditingSvc] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
   const [form, setForm] = useState({
@@ -96,18 +97,34 @@ export function ServiceCatalogPage() {
 
     setSubmitting(true);
     try {
-      const res = await serviceCatalogApi.createService({
-        code: form.code.trim().toUpperCase(),
-        name: form.name.trim(),
-        category: form.category,
-        unitPrice: {
-          amountMinor: minor,
-          currencyCode: form.currencyCode.trim().toUpperCase() || 'USD',
-        },
-        taxRatePercent: tax,
-        isActive: Boolean(form.isActive),
-      });
+      if (editingSvc) {
+        const res = await serviceCatalogApi.updateService(editingSvc.id, {
+          name: form.name.trim(),
+          category: form.category,
+          unitPrice: {
+            amountMinor: minor,
+            currencyCode: form.currencyCode.trim().toUpperCase() || 'USD',
+          },
+          taxRatePercent: tax,
+          isActive: Boolean(form.isActive),
+        });
+        setFeedback(`Updated catalog service ${res.data?.service?.code || ''}.`);
+      } else {
+        const res = await serviceCatalogApi.createService({
+          code: form.code.trim().toUpperCase(),
+          name: form.name.trim(),
+          category: form.category,
+          unitPrice: {
+            amountMinor: minor,
+            currencyCode: form.currencyCode.trim().toUpperCase() || 'USD',
+          },
+          taxRatePercent: tax,
+          isActive: Boolean(form.isActive),
+        });
+        setFeedback(`Added catalog service ${res.data?.service?.code || ''}.`);
+      }
       setCreateOpen(false);
+      setEditingSvc(null);
       setForm({
         code: '',
         name: '',
@@ -117,10 +134,9 @@ export function ServiceCatalogPage() {
         taxRatePercent: '0',
         isActive: true,
       });
-      setFeedback(`Added catalog service ${res.data?.service?.code || ''}.`);
       await loadServices();
     } catch (err) {
-      setFormError(err.details?.[0]?.message || err.message || 'Failed to create service.');
+      setFormError(err.details?.[0]?.message || err.message || 'Failed to save service.');
     } finally {
       setSubmitting(false);
     }
@@ -142,6 +158,16 @@ export function ServiceCatalogPage() {
             <Button
               onClick={() => {
                 setFormError('');
+                setEditingSvc(null);
+                setForm({
+                  code: '',
+                  name: '',
+                  category: 'laboratory',
+                  amountMinor: '',
+                  currencyCode: 'USD',
+                  taxRatePercent: '0',
+                  isActive: true,
+                });
                 setCreateOpen(true);
               }}
             >
@@ -212,6 +238,7 @@ export function ServiceCatalogPage() {
                       <th className="px-4 py-3 font-semibold">Unit Price</th>
                       <th className="px-4 py-3 font-semibold">Tax</th>
                       <th className="px-4 py-3 font-semibold">Status</th>
+                      {canManage && <th className="px-4 py-3 text-right font-semibold">Actions</th>}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200 bg-white">
@@ -233,6 +260,30 @@ export function ServiceCatalogPage() {
                             {svc.isActive ? 'Active' : 'Inactive'}
                           </Badge>
                         </td>
+                        {canManage && (
+                          <td className="px-4 py-3 text-right">
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => {
+                                setFormError('');
+                                setEditingSvc(svc);
+                                setForm({
+                                  code: svc.code,
+                                  name: svc.name,
+                                  category: svc.category,
+                                  amountMinor: String(svc.unitPrice?.amountMinor ?? 0),
+                                  currencyCode: svc.unitPrice?.currencyCode || 'USD',
+                                  taxRatePercent: String(svc.taxRatePercent ?? 0),
+                                  isActive: Boolean(svc.isActive),
+                                });
+                                setCreateOpen(true);
+                              }}
+                            >
+                              Edit
+                            </Button>
+                          </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>
@@ -246,7 +297,7 @@ export function ServiceCatalogPage() {
       <Modal
         open={createOpen}
         onClose={() => !submitting && setCreateOpen(false)}
-        title="Add Service Catalog Item"
+        title={editingSvc ? `Edit Service — ${editingSvc.code}` : 'Add Service Catalog Item'}
       >
         <form onSubmit={handleCreate} noValidate className="space-y-4">
           {formError && <Alert tone="rose">{formError}</Alert>}
@@ -256,6 +307,7 @@ export function ServiceCatalogPage() {
               <Input
                 id="svc-code"
                 placeholder="LAB-CBC"
+                disabled={Boolean(editingSvc)}
                 value={form.code}
                 onChange={(e) => setForm((p) => ({ ...p, code: e.target.value }))}
               />
@@ -327,7 +379,7 @@ export function ServiceCatalogPage() {
               Cancel
             </Button>
             <Button type="submit" disabled={submitting}>
-              {submitting ? 'Saving...' : 'Create Service'}
+              {submitting ? 'Saving...' : editingSvc ? 'Save Service' : 'Create Service'}
             </Button>
           </div>
         </form>

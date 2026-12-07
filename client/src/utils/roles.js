@@ -72,6 +72,7 @@ export function getSidebarItemsForRole(role) {
       { label: 'Appointments', to: '/app/appointments', implemented: true, exact: false },
       { label: 'Service Catalog', to: '/app/services', implemented: true, exact: false },
       { label: 'Pharmacy Catalog', to: '/app/pharmacy/catalog', implemented: true, exact: false },
+      { label: 'Hospital Settings', to: '/app/settings', implemented: true, exact: false },
       { label: 'Audit Logs', to: home, implemented: false, exact: true },
       { label: 'My Profile & Security', to: '/app/profile', implemented: true, exact: true },
     ];
@@ -92,7 +93,7 @@ export function getSidebarItemsForRole(role) {
       { label: 'Front Desk', to: home, implemented: true, exact: true },
       { label: 'Patients', to: '/app/patients', implemented: true, exact: false },
       { label: 'Appointments', to: '/app/appointments', implemented: true, exact: false },
-      { label: 'Front-Desk Billing', to: home, implemented: false, exact: true },
+      { label: 'Front-Desk Billing', to: '/app/billing', implemented: true, exact: false },
     ],
     [ROLES.NURSE]: [
       { label: 'Triage & Ward', to: home, implemented: true, exact: true },
@@ -107,7 +108,8 @@ export function getSidebarItemsForRole(role) {
       { label: 'Finance Home', to: home, implemented: true, exact: true },
       { label: 'Patients', to: '/app/patients', implemented: true, exact: false },
       { label: 'Pharmacy Pricing', to: '/app/pharmacy/catalog', implemented: true, exact: false },
-      { label: 'Invoices', to: home, implemented: false, exact: true },
+      { label: 'Invoices', to: '/app/billing', implemented: true, exact: false },
+      { label: 'Billing Settings', to: '/app/settings', implemented: true, exact: false },
       { label: 'Payments Ledger', to: home, implemented: false, exact: true },
       { label: 'Financial Reports', to: home, implemented: false, exact: true },
     ],
@@ -117,7 +119,7 @@ export function getSidebarItemsForRole(role) {
       { label: 'My Appointments', to: '/app/patient/appointments', implemented: true, exact: false },
       { label: 'Prescriptions', to: '/app/patient/record#prescriptions', implemented: true, exact: false },
       { label: 'Lab Reports', to: '/app/patient/record#labs', implemented: true, exact: false },
-      { label: 'My Billing', to: home, implemented: false, exact: true },
+      { label: 'My Billing', to: '/app/billing', implemented: true, exact: false },
     ],
   };
 

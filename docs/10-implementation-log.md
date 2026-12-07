@@ -436,3 +436,29 @@ Delivered end-to-end **Department Management (Module 3)** in pure JavaScript/JSX
 - **UI & Services:** Created `client/src/services/pharmacyApi.js`, `MedicationFormModal.jsx`, `StockAdjustModal.jsx`, `DispenseModal.jsx`, `PharmacyCatalogPage.jsx` (`/app/pharmacy/catalog`), `PharmacyDispensePage.jsx` (`/app/pharmacy/dispense`); updated `PrescriptionFormModal.jsx`, `App.jsx`, `roles.js`, and `RoleDashboardShellPage.jsx` (Module 9 card).
 - **Frontend Verification:** `client/tests/pharmacy.test.jsx` (`4/4` passed), full frontend regression (`48/48` passed across `9` files), Vite production build (`4.02s`, `1659` modules, `dist/assets/index-BIL7jnyG.js` `586.73 kB`, informational chunk-size warning), `TS_COUNT=0`.
 - **Live Browser QA (`http://localhost:5001` + `http://localhost:5174`):** Verified all 6 canonical roles (`super_admin`, `accountant`, `doctor`, `nurse`, `receptionist`, `patient`), stock arithmetic (`MED-METF-500MG` `8 + 12 = 20`, `MED-AMLO-5MG` `120 - 4 - 6 = 110`, `MED-OMEP-20MG` `40`), `0` console errors, and `0` unexpected HTTP `>= 400` failures.
+
+---
+
+## Entry 12 — Sprint 10: Billing, Payments & Hospital Settings (Module 10 — Stages 02–08)
+
+**Date:** 2026-12-07
+**Status:** Complete (Working Tree — Pending User Commit Approval)
+
+### 1. Approved Decisions Implemented
+1. Added `GET/PATCH /api/v1/settings` + `HospitalSettingsPage.jsx` (`/app/settings`) and `PATCH /api/v1/services/:id` + `ServiceCatalogPage.jsx` Edit support.
+2. Enforced `403 Forbidden` for `super_admin`, `doctor`, and `nurse` on `/api/v1/invoices` and `/app/billing`.
+3. Partial refunds decrement `amountPaidMinor`, recalculate `balanceDueMinor`, and set `status: 'Partially_Paid'`; full refunds transition `status: 'Refunded'`.
+4. `ServiceCatalog.taxRatePercent === 0` yields `0%` tax (no fallback to `HospitalSettings.defaultTaxRatePercent`).
+5. Invoice creation and Draft updates enforce currency match against `HospitalSettings.currencyCode` (`409 Conflict` on mismatch).
+6. Draft invoices record creator in `issuedBy` (`issuedAt: null`), updated to actual issuer and timestamp on `/issue`.
+
+### 2. Backend Implementation & QA (`server/`)
+- **Models:** Created `Invoice.js` (`INV-YYYY-NNNN`, `admissionId` optional for Sprint 11) and append-only `PaymentTransaction.js` (`TXN-YYYY-NNNN`, mutation hooks blocked).
+- **APIs & Services:** Added `settings.{validator,service,controller,routes}.js` (`/api/v1/settings`), `invoice.{validator,service,controller,routes}.js` (`/api/v1/invoices`), extended `service.{validator,controller,routes}.js` + `serviceCatalog.service.js` (`PATCH /api/v1/services/:id`), and mounted routes in `server/src/app.js`.
+- **Backend Verification:** `server/tests/billing.test.js` (`3/3` passed) and full backend regression (`59/59` passed across `12` suites).
+
+### 3. Frontend Implementation, QA & Live Integration (`client/`)
+- **UI & Services:** Created `client/src/utils/money.js`, `settingsApi.js`, `billingApi.js`, `HospitalSettingsPage.jsx` (`/app/settings`), `BillingPage.jsx` (`/app/billing`), `InvoiceFormModal.jsx`, and `InvoiceLedgerModal.jsx`; extended `serviceCatalogApi.js` and `ServiceCatalogPage.jsx`; wired `App.jsx`, `roles.js`, and `RoleDashboardShellPage.jsx` (Module 10 card).
+- **Live QA Defect Caught & Fixed:** Replaced `patientApi.getPatients` with `patientApi.listPatients` in `BillingPage.jsx` and added `firstName`/`lastName` fallback in `InvoiceFormModal.jsx`.
+- **Verification (Post-Fix):** `client/tests/billing.test.jsx` (`3/3` passed), full frontend regression (`51/51` passed across `10` files), Vite production build (`13.53s`, `1666` modules, `dist/assets/index-oJMaVfX2.js` `616.84 kB`, informational chunk-size warning), `TS_COUNT=0`.
+- **Live Browser QA (`http://localhost:5001` + `http://localhost:5174`):** All 6 roles verified (`super_admin` settings/service edit + `/app/billing` `403`, `accountant` Draft → Issue → Cash payment → Partial refund → Void, `receptionist` Quick Invoice without discount/draft/void/refund + partial `Card_Sim` payment, `patient` read-only receipt view, `doctor` & `nurse` `/app/billing` & `/app/settings` `403`), `0` console errors, `0` unexpected HTTP `>= 400` failures.

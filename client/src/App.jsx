@@ -18,9 +18,11 @@ import { MyPatientProfilePage } from '@/pages/patients/MyPatientProfilePage';
 import { AppointmentsPage } from '@/pages/appointments/AppointmentsPage';
 import { PatientAppointmentsPage } from '@/pages/appointments/PatientAppointmentsPage';
 import { DoctorEmrPage } from '@/pages/emr/DoctorEmrPage';
+import { BillingPage } from '@/pages/billing/BillingPage';
 import { LabsPage } from '@/pages/labs/LabsPage';
 import { PharmacyCatalogPage } from '@/pages/pharmacy/PharmacyCatalogPage';
 import { PharmacyDispensePage } from '@/pages/pharmacy/PharmacyDispensePage';
+import { HospitalSettingsPage } from '@/pages/settings/HospitalSettingsPage';
 import { PrescriptionsPage } from '@/pages/prescriptions/PrescriptionsPage';
 import { ProfilePage } from '@/pages/ProfilePage';
 import { UnauthorizedPage } from '@/pages/UnauthorizedPage';
@@ -144,6 +146,24 @@ export function App() {
               }
             >
               <Route path="/app/pharmacy/catalog" element={<PharmacyCatalogPage />} />
+            </Route>
+
+            <Route
+              element={
+                <RoleRoute allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ACCOUNTANT]} />
+              }
+            >
+              <Route path="/app/settings" element={<HospitalSettingsPage />} />
+            </Route>
+
+            <Route
+              element={
+                <RoleRoute
+                  allowedRoles={[ROLES.ACCOUNTANT, ROLES.RECEPTIONIST, ROLES.PATIENT]}
+                />
+              }
+            >
+              <Route path="/app/billing" element={<BillingPage />} />
             </Route>
 
             <Route element={<RoleRoute allowedRoles={[ROLES.PATIENT]} />}>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { FlaskConical, Pill, ShieldCheck, UserCheck, Users } from 'lucide-react';
+import { FlaskConical, Pill, Receipt, ShieldCheck, UserCheck, Users } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { authApi } from '@/services/authApi';
 import { ROLE_META, ROLES } from '@/utils/roles';
@@ -334,6 +334,44 @@ export function RoleDashboardShellPage() {
                 {[ROLES.DOCTOR, ROLES.NURSE].includes(user?.role) && (
                   <Link to="/app/pharmacy/dispense">
                     <Button>Open Dispense Queue</Button>
+                  </Link>
+                )}
+              </div>
+            </CardHeader>
+          </Card>
+        )}
+
+        {[ROLES.SUPER_ADMIN, ROLES.ACCOUNTANT, ROLES.RECEPTIONIST, ROLES.PATIENT].includes(user?.role) && (
+          <Card className="border-sky-200 bg-sky-50/40">
+            <CardHeader className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+              <div>
+                <CardTitle className="flex items-center gap-2">
+                  <Receipt className="h-5 w-5 text-sky-600" />
+                  Module 10: Billing, Payments &amp; Settings
+                </CardTitle>
+                <CardDescription className="mt-1">
+                  {user?.role === ROLES.SUPER_ADMIN
+                    ? 'Configure global hospital currency, minor-unit precision, and operational rules.'
+                    : user?.role === ROLES.ACCOUNTANT
+                      ? 'Manage Draft/issued invoices, discounts, simulated payments, refunds, and billing rules.'
+                      : user?.role === ROLES.RECEPTIONIST
+                        ? 'Create front-desk invoices and record simulated patient payments.'
+                        : 'View your hospital invoices and payment transaction receipts.'}
+                </CardDescription>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {[ROLES.ACCOUNTANT, ROLES.RECEPTIONIST, ROLES.PATIENT].includes(user?.role) && (
+                  <Link to="/app/billing">
+                    <Button>
+                      {user?.role === ROLES.PATIENT ? 'Open My Billing' : 'Open Billing & Invoices'}
+                    </Button>
+                  </Link>
+                )}
+                {[ROLES.SUPER_ADMIN, ROLES.ACCOUNTANT].includes(user?.role) && (
+                  <Link to="/app/settings">
+                    <Button variant={user?.role === ROLES.ACCOUNTANT ? 'secondary' : 'default'}>
+                      Hospital Settings
+                    </Button>
                   </Link>
                 )}
               </div>

@@ -1,4 +1,4 @@
-import { ConflictError } from '../errors/AppError.js';
+import { ConflictError, NotFoundError } from '../errors/AppError.js';
 import { ServiceCatalog } from '../models/ServiceCatalog.js';
 import { AUDIT_DOMAINS, AUDIT_OUTCOMES } from '../utils/constants.js';
 import { buildPaginationMeta, escapeRegex, parsePagination } from '../utils/pagination.js';
@@ -82,4 +82,43 @@ export async function createService(payload, actor, ipAddress = null) {
   });
 
   return toServiceDto(created);
+}
+
+export async function updateService(id, payload, actor, ipAddress = null) {
+  const service = await ServiceCatalog.findById(id);
+  if (!service) {
+    throw new NotFoundError('Service not found.');
+  }
+
+  if (payload.name !== undefined) service.name = payload.name.trim();
+  if (payload.category !== undefined) service.category = payload.category;
+  if (payload.unitPrice !== undefined) {
+    service.unitPrice = {
+      amountMinor: payload.unitPrice.amountMinor,
+      currencyCode: (payload.unitPrice.currencyCode || service.unitPrice?.currencyCode || 'USD')
+        .trim()
+        .toUpperCase(),
+    };
+  }
+  if (payload.taxRatePercent !== undefined) service.taxRatePercent = payload.taxRatePercent;
+  if (payload.isActive !== undefined) service.isActive = payload.isActive;
+
+  await service.save();
+
+  await recordAuditEvent({
+    actorId: actor.id,
+    actorRole: actor.role,
+    action: 'SERVICE_CATALOG_UPDATED',
+    domain: AUDIT_DOMAINS.BILLING,
+    resourceType: 'ServiceCatalog',
+    resourceId: service._id,
+    outcome: AUDIT_OUTCOMES.SUCCESS,
+    metadata: {
+      code: service.code,
+      updatedFields: Object.keys(payload),
+    },
+    ipAddress,
+  });
+
+  return toServiceDto(service);
 }

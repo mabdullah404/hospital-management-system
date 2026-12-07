@@ -19,4 +19,10 @@ export const serviceCatalogApi = {
       method: 'POST',
       body: data,
     }),
+
+  updateService: (id, data) =>
+    apiRequest(`/services/${id}`, {
+      method: 'PATCH',
+      body: data,
+    }),
 };
