@@ -2,11 +2,14 @@ import { Router } from 'express';
 import {
   getMyPatientRecord,
   getPatient,
+  getPatientEmr,
   getPatients,
   patchMyPatientRecord,
   patchPatient,
   postPatient,
 } from '../controllers/patient.controller.js';
+import { getPatientVitals } from '../controllers/vitals.controller.js';
+import { listVitalsQuerySchema, vitalsPatientIdParamSchema } from '../validators/vitals.validator.js';
 import { requireAuth, requireRole } from '../middlewares/auth.js';
 import { validateRequest } from '../middlewares/validate.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
@@ -53,6 +56,21 @@ export function createPatientRouter() {
     requireRole(ROLES.RECEPTIONIST, ROLES.SUPER_ADMIN),
     validateRequest({ body: createPatientSchema }),
     asyncHandler(postPatient)
+  );
+
+  // Clinical Vitals History & Consolidated EMR (TD-03)
+  router.get(
+    '/:patientId/vitals',
+    requireRole(ROLES.DOCTOR, ROLES.NURSE, ROLES.PATIENT),
+    validateRequest({ params: vitalsPatientIdParamSchema, query: listVitalsQuerySchema }),
+    asyncHandler(getPatientVitals)
+  );
+
+  router.get(
+    '/:id/emr',
+    requireRole(ROLES.DOCTOR, ROLES.NURSE, ROLES.PATIENT),
+    validateRequest({ params: patientIdParamSchema }),
+    asyncHandler(getPatientEmr)
   );
 
   // Patient Details (role-projected & ownership/assignment-scoped; per 07-api-documentation §3.4)

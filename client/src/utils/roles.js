@@ -81,7 +81,7 @@ export function getSidebarItemsForRole(role) {
       { label: 'Dashboard', to: home, implemented: true, exact: true },
       { label: 'Patients', to: '/app/patients', implemented: true, exact: false },
       { label: 'My Appointments', to: '/app/appointments', implemented: true, exact: false },
-      { label: 'Patient EMR', to: home, implemented: false, exact: true },
+      { label: 'Patient EMR', to: '/app/emr', implemented: true, exact: false },
       { label: 'Prescriptions', to: home, implemented: false, exact: true },
       { label: 'Lab Orders', to: home, implemented: false, exact: true },
     ],

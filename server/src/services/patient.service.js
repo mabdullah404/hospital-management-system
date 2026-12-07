@@ -48,7 +48,7 @@ function isTransactionUnsupportedError(err) {
  * automatically fall back to non-transactional execution on standalone servers so
  * callers can perform deterministic compensating rollbacks.
  */
-async function executeWithOptionalTransaction(transactionalFn, fallbackFn) {
+export async function executeWithOptionalTransaction(transactionalFn, fallbackFn) {
   const session = await mongoose.startSession();
   try {
     let result;
@@ -190,6 +190,59 @@ async function buildClinicalAssignmentFilter(actor) {
  * listed in `patient.assignedClinicianIds` (or an active Appointment/Admission link exists
  * once those models are registered).
  */
+const ACTIVE_DOCTOR_APPOINTMENT_STATUSES = Object.freeze([
+  'Scheduled',
+  'Checked_In',
+  'In_Triage',
+  'Ready_For_Doctor',
+  'In_Consultation',
+]);
+
+const ACTIVE_NURSE_APPOINTMENT_STATUSES = Object.freeze([
+  'Checked_In',
+  'In_Triage',
+  'Ready_For_Doctor',
+  'In_Consultation',
+]);
+
+/**
+ * Resolve all Patient ObjectIds currently within the clinical care scope of a Doctor or Nurse
+ * (assignedClinicianIds or active outpatient appointments per TD-02).
+ */
+export async function getCareScopePatientIds(actor) {
+  if (!actor || ![ROLES.DOCTOR, ROLES.NURSE].includes(actor.role)) {
+    return [];
+  }
+
+  const assignedPatients = await Patient.find({ assignedClinicianIds: actor.id })
+    .select('_id')
+    .lean();
+  const idSet = new Set(assignedPatients.map((p) => String(p._id)));
+
+  if (mongoose.models.Appointment) {
+    const apptFilter =
+      actor.role === ROLES.DOCTOR
+        ? {
+            doctorId: actor.id,
+            status: { $in: [...ACTIVE_DOCTOR_APPOINTMENT_STATUSES] },
+          }
+        : {
+            status: { $in: [...ACTIVE_NURSE_APPOINTMENT_STATUSES] },
+          };
+    const apptPatientIds = await mongoose.models.Appointment.find(apptFilter).distinct('patientId');
+    for (const pid of apptPatientIds) {
+      idSet.add(String(pid));
+    }
+  }
+
+  return Array.from(idSet);
+}
+
+/**
+ * Verify clinical care-team authorization (TD-02): a Doctor or Nurse may access
+ * clinical PHI only if assigned in `patient.assignedClinicianIds` or linked via an
+ * active non-terminal outpatient Appointment.
+ */
 export async function assertClinicalPatientAccess(actor, patient, ipAddress = null) {
   if (!actor || ![ROLES.DOCTOR, ROLES.NURSE].includes(actor.role) || !patient) {
     throw new AuthorizationError('Access denied.');
@@ -199,16 +252,24 @@ export async function assertClinicalPatientAccess(actor, patient, ipAddress = nu
     (clinicianId) => String(clinicianId) === String(actor.id)
   );
 
-  let hasEncounterOrAdmissionLink = false;
+  let hasActiveAppointmentLink = false;
   if (!explicitlyAssigned && mongoose.models.Appointment) {
-    const linkedAppt = await mongoose.models.Appointment.exists({
-      patientId: patient._id,
-      doctorId: actor.id,
-    });
-    hasEncounterOrAdmissionLink = Boolean(linkedAppt);
+    const apptQuery =
+      actor.role === ROLES.DOCTOR
+        ? {
+            patientId: patient._id,
+            doctorId: actor.id,
+            status: { $in: [...ACTIVE_DOCTOR_APPOINTMENT_STATUSES] },
+          }
+        : {
+            patientId: patient._id,
+            status: { $in: [...ACTIVE_NURSE_APPOINTMENT_STATUSES] },
+          };
+    const linkedAppt = await mongoose.models.Appointment.exists(apptQuery);
+    hasActiveAppointmentLink = Boolean(linkedAppt);
   }
 
-  if (!explicitlyAssigned && !hasEncounterOrAdmissionLink) {
+  if (!explicitlyAssigned && !hasActiveAppointmentLink) {
     await recordAuditEvent({
       actorId: actor.id,
       actorRole: actor.role,

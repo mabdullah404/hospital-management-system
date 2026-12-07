@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Calendar,
   CalendarClock,
   CheckCircle2,
   Eye,
+  HeartPulse,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -20,6 +22,7 @@ import {
   AppointmentSlotPicker,
   getTodayDateString,
 } from '@/components/appointments/AppointmentSlotPicker';
+import { VitalsCaptureModal } from '@/components/medical/VitalsCaptureModal';
 import { Alert, Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -101,6 +104,7 @@ export function AppointmentsPage() {
   const [rescheduleTarget, setRescheduleTarget] = useState(null);
   const [cancelTarget, setCancelTarget] = useState(null);
   const [detailTarget, setDetailTarget] = useState(null);
+  const [vitalsTarget, setVitalsTarget] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [modalError, setModalError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -398,6 +402,21 @@ export function AppointmentsPage() {
           </>
         )}
 
+        {isNurse &&
+          ['Checked_In', 'In_Triage', 'Ready_For_Doctor', 'In_Consultation'].includes(
+            appointment.status
+          ) && (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={submitting}
+              onClick={() => setVitalsTarget(appointment)}
+            >
+              <HeartPulse className="h-3.5 w-3.5 text-blue-600" />
+              Record Vitals
+            </Button>
+          )}
+
         {isNurse && appointment.status === 'Checked_In' && (
           <Button
             size="sm"
@@ -418,6 +437,14 @@ export function AppointmentsPage() {
           >
             Ready for Doctor
           </Button>
+        )}
+
+        {isDoctor && (
+          <Link to={`/app/emr?patientId=${appointment.patientId}&appointmentId=${appointment.id}`}>
+            <Button size="sm" variant="outline">
+              Open EMR
+            </Button>
+          </Link>
         )}
 
         {isDoctor && appointment.status === 'Checked_In' && (
@@ -880,6 +907,19 @@ export function AppointmentsPage() {
           )}
         </div>
       </Modal>
+
+      <VitalsCaptureModal
+        open={Boolean(vitalsTarget)}
+        onClose={() => setVitalsTarget(null)}
+        patientId={vitalsTarget?.patientId}
+        patientLabel={vitalsTarget?.patient?.fullName || ''}
+        appointmentId={vitalsTarget?.id || null}
+        onSuccess={() => {
+          setFeedback(
+            `Recorded vital signs for ${vitalsTarget?.patient?.fullName || 'patient'}.`
+          );
+        }}
+      />
     </AppShell>
   );
 }

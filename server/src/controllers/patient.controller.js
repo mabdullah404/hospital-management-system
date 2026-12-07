@@ -1,3 +1,4 @@
+import { getConsolidatedPatientEmr } from '../services/emr.service.js';
 import {
   getOwnPatientProfile,
   getPatientById,
@@ -44,6 +45,15 @@ export async function patchMyPatientRecord(req, res) {
     success: true,
     message: 'Patient contact profile updated successfully',
     data: { patient },
+  });
+}
+
+export async function getPatientEmr(req, res) {
+  const emr = await getConsolidatedPatientEmr(req.params.id, req.user, req.ip);
+  res.status(200).json({
+    success: true,
+    message: 'Consolidated patient EMR retrieved successfully',
+    data: emr,
   });
 }
 

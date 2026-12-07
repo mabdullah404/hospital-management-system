@@ -448,7 +448,7 @@ describe('Sprint 5 (Module 5): Appointment Management Frontend QA', () => {
 
     const { unmount } = renderAppointmentsRoute('/app/appointments');
     expect(await screen.findByText('Appointments Summary')).toBeTruthy();
-    expect(screen.getByText('Read-only')).toBeTruthy();
+    expect(await screen.findByText('Read-only')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /book appointment/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /details/i })).toBeNull();
     unmount();

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { HeartPulse, Phone, Save } from 'lucide-react';
+import { FileText, HeartPulse, Phone, Save } from 'lucide-react';
+import { medicalRecordsApi } from '@/services/medicalRecordsApi';
 import { patientApi } from '@/services/patientApi';
 import { AppShell } from '@/components/layout/AppShell';
 import { Alert, Badge } from '@/components/ui/badge';
@@ -18,6 +19,7 @@ function formatDate(iso) {
 
 export function MyPatientProfilePage() {
   const [patient, setPatient] = useState(null);
+  const [emr, setEmr] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState('');
@@ -51,6 +53,14 @@ export function MyPatientProfilePage() {
         emergencyRelationship: record?.emergencyContact?.relationship || '',
         emergencyPhone: record?.emergencyContact?.phone || '',
       });
+      if (record?.id) {
+        try {
+          const emrRes = await medicalRecordsApi.getPatientEmr(record.id);
+          setEmr(emrRes.data || null);
+        } catch {
+          setEmr(null);
+        }
+      }
     } catch (err) {
       setError(err.message || 'Unable to load your patient health profile.');
     } finally {
@@ -307,6 +317,98 @@ export function MyPatientProfilePage() {
                       </Button>
                     </div>
                   </form>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Read-Only Vitals & Finalized Encounters */}
+            <div className="grid gap-6 lg:grid-cols-2">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <HeartPulse className="h-4 w-4 text-blue-600" />
+                    Recent Vital Signs
+                  </CardTitle>
+                  <CardDescription>Read-only measurements recorded by your care team.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {!emr?.recentVitals?.length ? (
+                    <p className="text-sm text-slate-500">No vital signs recorded yet.</p>
+                  ) : (
+                    <ul className="space-y-2 text-xs text-slate-700">
+                      {emr.recentVitals.map((v) => (
+                        <li
+                          key={v.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50 p-2.5"
+                        >
+                          <span>
+                            {v.systolicBp && v.diastolicBp
+                              ? `BP ${v.systolicBp}/${v.diastolicBp} mmHg`
+                              : ''}
+                            {v.heartRate ? ` • HR ${v.heartRate} bpm` : ''}
+                            {v.temperatureC ? ` • Temp ${v.temperatureC}°C` : ''}
+                            {v.spo2 ? ` • SpO2 ${v.spo2}%` : ''}
+                          </span>
+                          <span className="text-slate-400">{formatDate(v.recordedAt)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <FileText className="h-4 w-4 text-blue-600" />
+                    Finalized Clinical Summaries
+                  </CardTitle>
+                  <CardDescription>
+                    Only finalized consultation summaries are visible in your portal.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {!emr?.encounters?.filter((e) => e.status === 'Finalized').length ? (
+                    <p className="text-sm text-slate-500">No finalized encounters yet.</p>
+                  ) : (
+                    <div className="space-y-3">
+                      {emr.encounters
+                        .filter((e) => e.status === 'Finalized')
+                        .map((enc) => (
+                          <div
+                            key={enc.id}
+                            className="rounded-lg border border-slate-200 bg-white p-3 text-xs"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-mono font-semibold text-slate-900">
+                                {enc.encounterNo}
+                              </span>
+                              <Badge tone="emerald">Finalized</Badge>
+                            </div>
+                            <p className="mt-1 font-medium text-slate-900">
+                              Diagnosis: {enc.diagnosis}
+                            </p>
+                            {enc.careInstructions && (
+                              <p className="mt-0.5 text-slate-600">
+                                Instructions: {enc.careInstructions}
+                              </p>
+                            )}
+                            <p className="mt-1 text-slate-400">
+                              {enc.doctor?.fullName || 'Physician'} • {formatDate(enc.finalizedAt)}
+                            </p>
+                            {enc.addendums?.length > 0 && (
+                              <ul className="mt-2 space-y-1 border-t border-slate-100 pt-2">
+                                {enc.addendums.map((add, idx) => (
+                                  <li key={idx} className="text-slate-600">
+                                    Addendum: {add.note}
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </div>
+                        ))}
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             </div>
