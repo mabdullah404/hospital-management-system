@@ -13,6 +13,7 @@ export function InvoiceFormModal({
   onSuccess,
   patients = [],
   services = [],
+  admissions = [],
   settings = { currencyCode: 'USD', minorUnitDigits: 2 },
   isAccountant = false,
   existingDraft = null,
@@ -21,6 +22,7 @@ export function InvoiceFormModal({
   const activeServices = services.filter((s) => s.isActive);
 
   const [patientId, setPatientId] = useState('');
+  const [admissionId, setAdmissionId] = useState('');
   const [items, setItems] = useState([{ serviceId: '', quantity: '1' }]);
   const [discountAmountMinor, setDiscountAmountMinor] = useState('0');
   const [asDraft, setAsDraft] = useState(false);
@@ -44,6 +46,7 @@ export function InvoiceFormModal({
       setAsDraft(true);
     } else {
       setPatientId(patients[0]?.id || '');
+      setAdmissionId('');
       setItems([{ serviceId: activeServices[0]?.id || '', quantity: '1' }]);
       setDiscountAmountMinor('0');
       setAsDraft(false);
@@ -103,6 +106,7 @@ export function InvoiceFormModal({
       } else {
         res = await billingApi.createInvoice({
           patientId,
+          ...(admissionId ? { admissionId } : {}),
           items: normalizedItems,
           ...(isAccountant ? { discountAmountMinor: parsedDiscount, asDraft } : {}),
         });
@@ -131,7 +135,10 @@ export function InvoiceFormModal({
             <select
               id="inv-patient"
               value={patientId}
-              onChange={(e) => setPatientId(e.target.value)}
+              onChange={(e) => {
+                setPatientId(e.target.value);
+                setAdmissionId('');
+              }}
               className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
             >
               <option value="">Select patient...</option>
@@ -144,6 +151,67 @@ export function InvoiceFormModal({
           </div>
         )}
 
+        {!isEditing &&
+          admissions.filter(
+            (a) => a.patient?.id === patientId && a.status !== 'Admission_Cancelled'
+          ).length > 0 && (
+            <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <Label htmlFor="inv-admission">Linked Inpatient Admission (Optional)</Label>
+              <div className="flex flex-wrap gap-2">
+                <select
+                  id="inv-admission"
+                  value={admissionId}
+                  onChange={(e) => setAdmissionId(e.target.value)}
+                  className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                >
+                  <option value="">None (Outpatient / General)</option>
+                  {admissions
+                    .filter(
+                      (a) => a.patient?.id === patientId && a.status !== 'Admission_Cancelled'
+                    )
+                    .map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.admissionNo} — {a.currentWard?.name || a.requestedWardType} (
+                        {a.status.replaceAll('_', ' ')})
+                      </option>
+                    ))}
+                </select>
+                {(() => {
+                  const selectedAdm = admissions.find((a) => a.id === admissionId);
+                  const rateSvcId = selectedAdm?.currentWard?.dailyRateServiceId;
+                  if (!selectedAdm || !rateSvcId || !selectedAdm.admittedAt) return null;
+                  return (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        const startMs = new Date(selectedAdm.admittedAt).getTime();
+                        const endMs = selectedAdm.dischargedAt
+                          ? new Date(selectedAdm.dischargedAt).getTime()
+                          : Date.now();
+                        const days = Math.max(1, Math.ceil((endMs - startMs) / 86400000));
+                        setItems((prev) => {
+                          const hasRate = prev.some((r) => r.serviceId === rateSvcId);
+                          if (hasRate) {
+                            return prev.map((r) =>
+                              r.serviceId === rateSvcId ? { ...r, quantity: String(days) } : r
+                            );
+                          }
+                          if (prev.length === 1 && !prev[0].serviceId) {
+                            return [{ serviceId: rateSvcId, quantity: String(days) }];
+                          }
+                          return [...prev, { serviceId: rateSvcId, quantity: String(days) }];
+                        });
+                      }}
+                    >
+                      Calculate Bed Stay
+                    </Button>
+                  );
+                })()}
+              </div>
+            </div>
+          )}
 
         <div className="space-y-2">
           <div className="flex items-center justify-between">

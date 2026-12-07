@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { FlaskConical, Pill, Receipt, ShieldCheck, UserCheck, Users } from 'lucide-react';
+import { BedDouble, FlaskConical, Pill, Receipt, ShieldCheck, UserCheck, Users } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { authApi } from '@/services/authApi';
 import { ROLE_META, ROLES } from '@/utils/roles';
@@ -378,6 +378,42 @@ export function RoleDashboardShellPage() {
             </CardHeader>
           </Card>
         )}
+
+        <Card className="border-teal-200 bg-teal-50/40">
+          <CardHeader className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <BedDouble className="h-5 w-5 text-teal-600" />
+                Module 11: Bed &amp; Admission Management
+              </CardTitle>
+              <CardDescription className="mt-1">
+                {user?.role === ROLES.SUPER_ADMIN
+                  ? 'Configure hospital wards, daily bed-charge links, and live bed availability.'
+                  : user?.role === ROLES.ACCOUNTANT
+                    ? 'Review non-PHI inpatient stays and clear discharge billing.'
+                    : user?.role === ROLES.PATIENT
+                      ? 'View your inpatient admission history and discharge summaries.'
+                      : 'Manage inpatient admissions, atomic bed assignments, transfers, and discharges.'}
+              </CardDescription>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {user?.role !== ROLES.SUPER_ADMIN && (
+                <Link to="/app/admissions">
+                  <Button>
+                    {user?.role === ROLES.PATIENT ? 'View My Admissions' : 'Open Admissions'}
+                  </Button>
+                </Link>
+              )}
+              {user?.role !== ROLES.PATIENT && (
+                <Link to="/app/wards">
+                  <Button variant={user?.role === ROLES.SUPER_ADMIN ? 'default' : 'secondary'}>
+                    {user?.role === ROLES.SUPER_ADMIN ? 'Manage Wards & Beds' : 'Live Bed Board'}
+                  </Button>
+                </Link>
+              )}
+            </div>
+          </CardHeader>
+        </Card>
 
         <Card>
           <CardHeader>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus, Receipt } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { admissionApi } from '@/services/admissionApi';
 import { billingApi } from '@/services/billingApi';
 import { patientApi } from '@/services/patientApi';
 import { serviceCatalogApi } from '@/services/serviceCatalogApi';
@@ -27,6 +28,7 @@ export function BillingPage() {
   const [invoices, setInvoices] = useState([]);
   const [patients, setPatients] = useState([]);
   const [services, setServices] = useState([]);
+  const [admissions, setAdmissions] = useState([]);
   const [settings, setSettings] = useState({ currencyCode: 'USD', minorUnitDigits: 2 });
   const [statusFilter, setStatusFilter] = useState('');
   const [loading, setLoading] = useState(true);
@@ -50,12 +52,14 @@ export function BillingPage() {
         setSettings(setRes.data.settings);
       }
       if (canCreate) {
-        const [patRes, svcRes] = await Promise.all([
+        const [patRes, svcRes, admRes] = await Promise.all([
           patientApi.listPatients({ limit: 100 }),
           serviceCatalogApi.getServices({ isActive: 'true', limit: 100 }),
+          admissionApi.getAdmissions({ limit: 100 }).catch(() => ({ data: { admissions: [] } })),
         ]);
         setPatients(patRes.data?.patients || []);
         setServices(svcRes.data?.services || []);
+        setAdmissions(admRes.data?.admissions || []);
       }
     } catch (err) {
       setError(err.message || 'Unable to load billing records.');
@@ -232,6 +236,7 @@ export function BillingPage() {
           }}
           patients={patients}
           services={services}
+          admissions={admissions}
           settings={settings}
           isAccountant={isAccountant}
           existingDraft={editingDraft}

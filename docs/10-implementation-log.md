@@ -462,3 +462,24 @@ Delivered end-to-end **Department Management (Module 3)** in pure JavaScript/JSX
 - **Live QA Defect Caught & Fixed:** Replaced `patientApi.getPatients` with `patientApi.listPatients` in `BillingPage.jsx` and added `firstName`/`lastName` fallback in `InvoiceFormModal.jsx`.
 - **Verification (Post-Fix):** `client/tests/billing.test.jsx` (`3/3` passed), full frontend regression (`51/51` passed across `10` files), Vite production build (`13.53s`, `1666` modules, `dist/assets/index-oJMaVfX2.js` `616.84 kB`, informational chunk-size warning), `TS_COUNT=0`.
 - **Live Browser QA (`http://localhost:5001` + `http://localhost:5174`):** All 6 roles verified (`super_admin` settings/service edit + `/app/billing` `403`, `accountant` Draft → Issue → Cash payment → Partial refund → Void, `receptionist` Quick Invoice without discount/draft/void/refund + partial `Card_Sim` payment, `patient` read-only receipt view, `doctor` & `nurse` `/app/billing` & `/app/settings` `403`), `0` console errors, `0` unexpected HTTP `>= 400` failures.
+
+---
+
+## Entry 13 — Sprint 11: Bed & Admission Management (Module 11 — Stages 02–08)
+
+**Date:** 2026-12-07
+**Status:** Complete (Working Tree — Pending User Commit Approval)
+
+### 1. Approved Decisions Implemented
+1. **Ward & Bed APIs (`/api/v1/wards`):** `super_admin` creates/updates Wards (`dailyRateServiceId` validated as `bed_charge`) and creates Beds; `super_admin` and `nurse` manage Bed statuses (`Cleaning → Available`, `Maintenance ↔ Available`; `Occupied` locked to Admission workflow).
+2. **Admission Lifecycle (`/api/v1/admissions`):** `doctor` orders & cancels (`Admission_Ordered` only) and initiates discharge (`Under_Care` only); `receptionist`/`nurse` assign beds and transfer beds (`Under_Care` only); `nurse`/`doctor` start care (`Admitted_Bed_Assigned → Under_Care`); `nurse` clears nursing checklist; `accountant` clears billing; `receptionist`/`nurse` finalize discharge. Terminal admissions reject all workflow mutations (`409`).
+3. **Billing Integration:** `billing-clear` requires at least 1 active linked invoice (`non-Draft/Void/Refunded`), enforcing `HospitalSettings.allowPartialPaymentDischarge` (`Paid` required when `false`, or `Partially_Paid` with `amountPaidMinor > 0` when `true`). Added optional Admission selector and `Calculate Bed Stay` helper to `InvoiceFormModal.jsx` (manual accountant creation).
+4. **Concurrency, Uniqueness & Settings:** Enforced max 1 active admission per patient (`409`), atomic conditional bed claiming with compensating rollback, and `HospitalSettings.requireBedCleaning` on transfers/discharges (`Cleaning` vs `Available`).
+5. **RBAC, PHI Masking & Seeds:** `super_admin` receives `403` on `/api/v1/admissions` and `/app/admissions`; `admittingDiagnosis` & `dischargeSummary` masked (`null`) from `accountant` and `receptionist`; added idempotent `bed_charge` services (`seedServices.js`) and `seedWards.js` (non-production only).
+
+### 2. Backend & Frontend Verification
+- **Backend Regression (`npm.cmd test`):** `61/61` passed across `13` suites (`server/tests/admissions.test.js` `2/2` passed).
+- **Frontend Regression (`npm.cmd test`):** `54/54` passed across `11` test files (`client/tests/admissions.test.jsx` `3/3` passed).
+- **Production Build (`npm.cmd run build`):** Passed (`vite v6.4.6`, `10.53s`, `1670` modules, `dist/assets/index-Cx86gyEc.js` `643.93 kB`, informational chunk-size warning).
+- **TypeScript Count:** `0`.
+- **Live Browser QA (`http://localhost:5001` + `http://localhost:5174`):** All 9 end-to-end flows across all 6 roles passed (`0` console errors, `0` unexpected HTTP `>= 400` failures).

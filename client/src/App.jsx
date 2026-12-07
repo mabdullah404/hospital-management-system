@@ -18,6 +18,8 @@ import { MyPatientProfilePage } from '@/pages/patients/MyPatientProfilePage';
 import { AppointmentsPage } from '@/pages/appointments/AppointmentsPage';
 import { PatientAppointmentsPage } from '@/pages/appointments/PatientAppointmentsPage';
 import { DoctorEmrPage } from '@/pages/emr/DoctorEmrPage';
+import { AdmissionsPage } from '@/pages/admissions/AdmissionsPage';
+import { WardsAndBedsPage } from '@/pages/admissions/WardsAndBedsPage';
 import { BillingPage } from '@/pages/billing/BillingPage';
 import { LabsPage } from '@/pages/labs/LabsPage';
 import { PharmacyCatalogPage } from '@/pages/pharmacy/PharmacyCatalogPage';
@@ -154,6 +156,38 @@ export function App() {
               }
             >
               <Route path="/app/settings" element={<HospitalSettingsPage />} />
+            </Route>
+
+            <Route
+              element={
+                <RoleRoute
+                  allowedRoles={[
+                    ROLES.SUPER_ADMIN,
+                    ROLES.DOCTOR,
+                    ROLES.NURSE,
+                    ROLES.RECEPTIONIST,
+                    ROLES.ACCOUNTANT,
+                  ]}
+                />
+              }
+            >
+              <Route path="/app/wards" element={<WardsAndBedsPage />} />
+            </Route>
+
+            <Route
+              element={
+                <RoleRoute
+                  allowedRoles={[
+                    ROLES.DOCTOR,
+                    ROLES.NURSE,
+                    ROLES.RECEPTIONIST,
+                    ROLES.ACCOUNTANT,
+                    ROLES.PATIENT,
+                  ]}
+                />
+              }
+            >
+              <Route path="/app/admissions" element={<AdmissionsPage />} />
             </Route>
 
             <Route

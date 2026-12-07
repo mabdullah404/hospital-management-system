@@ -36,6 +36,30 @@ const DEFAULT_LAB_SERVICES = [
     taxRatePercent: 0,
     isActive: true,
   },
+  {
+    code: 'BED-GEN-DAY',
+    name: 'General Ward Daily Bed Charge',
+    category: 'bed_charge',
+    unitPrice: { amountMinor: 10000, currencyCode: 'USD' },
+    taxRatePercent: 0,
+    isActive: true,
+  },
+  {
+    code: 'BED-PRIV-DAY',
+    name: 'Private Room Daily Bed Charge',
+    category: 'bed_charge',
+    unitPrice: { amountMinor: 25000, currencyCode: 'USD' },
+    taxRatePercent: 0,
+    isActive: true,
+  },
+  {
+    code: 'BED-ICU-DAY',
+    name: 'ICU Daily Bed Charge',
+    category: 'bed_charge',
+    unitPrice: { amountMinor: 50000, currencyCode: 'USD' },
+    taxRatePercent: 0,
+    isActive: true,
+  },
 ];
 
 export async function seedDevServices({ skipConnection = false } = {}) {
