@@ -9,6 +9,12 @@ const PLACEHOLDER_SECRETS = new Set([
   'changeme',
 ]);
 
+const PLACEHOLDER_GEMINI_KEYS = new Set([
+  'your_google_gemini_api_key_here',
+  'replace_with_gemini_api_key',
+  'changeme',
+]);
+
 /**
  * Resolve runtime environment configuration with fail-fast validation
  * outside automated unit/integration test environments.
@@ -26,6 +32,10 @@ export function getEnv() {
   const rawClientUrl = process.env.CLIENT_URL || '';
   const clientUrl = rawClientUrl || 'http://localhost:5173';
   const facilityTimeZone = process.env.FACILITY_TIMEZONE || 'Asia/Dhaka';
+  const rawGeminiApiKey = (process.env.GEMINI_API_KEY || '').trim();
+  const isGeminiPlaceholder = !rawGeminiApiKey || PLACEHOLDER_GEMINI_KEYS.has(rawGeminiApiKey);
+  const geminiApiKey = isGeminiPlaceholder ? '' : rawGeminiApiKey;
+  const geminiModel = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim() || 'gemini-2.5-flash';
   const allowedOrigins = clientUrl
     .split(',')
     .map((origin) => origin.trim().replace(/\/+$/, ''))
@@ -41,6 +51,9 @@ export function getEnv() {
     if (isProd && !rawClientUrl) {
       throw new Error('Missing required production environment variable: CLIENT_URL');
     }
+    if (isProd && isGeminiPlaceholder) {
+      throw new Error('Missing or placeholder production environment variable: GEMINI_API_KEY');
+    }
   }
 
   return Object.freeze({
@@ -55,6 +68,8 @@ export function getEnv() {
     clientUrl: allowedOrigins[0] || 'http://localhost:5173',
     allowedOrigins,
     facilityTimeZone,
+    geminiApiKey,
+    geminiModel,
     trustProxy: process.env.TRUST_PROXY === 'true' || isProd,
   });
 }

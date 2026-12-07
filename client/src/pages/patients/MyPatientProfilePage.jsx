@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Download, FileText, FlaskConical, HeartPulse, Phone, Pill, Save } from 'lucide-react';
+import { aiApi } from '@/services/aiApi';
 import { labApi } from '@/services/labApi';
 import { medicalRecordsApi } from '@/services/medicalRecordsApi';
 import { patientApi } from '@/services/patientApi';
 import { AppShell } from '@/components/layout/AppShell';
+import { AiAssistPanel } from '@/components/ai/AiAssistPanel';
 import { Alert, Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -458,6 +460,14 @@ export function MyPatientProfilePage() {
                           {rx.notes && (
                             <p className="mt-1.5 text-slate-600">Notes: {rx.notes}</p>
                           )}
+                          <div className="mt-3">
+                            <AiAssistPanel
+                              title="AI Medication Guide"
+                              description="Plain-language explanation of your finalized prescription."
+                              buttonLabel="Explain My Medications"
+                              onInvoke={() => aiApi.explainPrescription(rx.id)}
+                            />
+                          </div>
                         </div>
                       ))}
                   </div>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BarChart3, BedDouble, FlaskConical, Pill, Receipt, ShieldCheck, UserCheck, Users } from 'lucide-react';
+import { BarChart3, BedDouble, FlaskConical, Pill, Receipt, ShieldCheck, Sparkles, UserCheck, Users } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { authApi } from '@/services/authApi';
 import { ROLE_META, ROLES } from '@/utils/roles';
@@ -449,12 +449,67 @@ export function RoleDashboardShellPage() {
           </Card>
         )}
 
+        <Card className="border-indigo-200 bg-indigo-50/40">
+          <CardHeader className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <Sparkles className="h-5 w-5 text-indigo-600" />
+                Module 13: Google Gemini AI Suite
+              </CardTitle>
+              <CardDescription className="mt-1">
+                {user?.role === ROLES.SUPER_ADMIN
+                  ? 'Run aggregated, non-identifiable AI Hospital Analytics alongside Recharts dashboards.'
+                  : user?.role === ROLES.ACCOUNTANT
+                    ? 'Generate finance-only AI Hospital Analytics from anonymized billing aggregates.'
+                    : user?.role === ROLES.DOCTOR
+                      ? 'Use doctor-reviewed AI summarizers in Labs, EMR, and Prescriptions.'
+                      : user?.role === ROLES.RECEPTIONIST
+                        ? 'Use the non-diagnostic AI Appointment Assistant during front-desk booking.'
+                        : user?.role === ROLES.PATIENT
+                          ? 'Get plain-language medication guides and non-diagnostic appointment intake help.'
+                          : 'Core clinical AI summarizers are restricted to licensed doctors; all other HMS workflows remain active.'}
+              </CardDescription>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {[ROLES.SUPER_ADMIN, ROLES.ACCOUNTANT].includes(user?.role) && (
+                <Link to="/app/reports">
+                  <Button>Open AI Analytics</Button>
+                </Link>
+              )}
+              {user?.role === ROLES.DOCTOR && (
+                <>
+                  <Link to="/app/labs">
+                    <Button>Labs AI Summary</Button>
+                  </Link>
+                  <Link to="/app/emr">
+                    <Button variant="secondary">EMR Notes AI</Button>
+                  </Link>
+                </>
+              )}
+              {user?.role === ROLES.RECEPTIONIST && (
+                <Link to="/app/appointments">
+                  <Button>AI Intake Booking</Button>
+                </Link>
+              )}
+              {user?.role === ROLES.PATIENT && (
+                <>
+                  <Link to="/app/patient/record#prescriptions">
+                    <Button>Medication AI Guide</Button>
+                  </Link>
+                  <Link to="/app/patient/appointments">
+                    <Button variant="secondary">AI Booking Help</Button>
+                  </Link>
+                </>
+              )}
+            </div>
+          </CardHeader>
+        </Card>
+
         <Card>
           <CardHeader>
             <CardTitle>Upcoming Modules in Development Order</CardTitle>
             <CardDescription>
-              Remaining hospital modules (Google Gemini AI Suite)
-              will be built sequentially one approved module at a time.
+              Core HMS modules (Modules 1–12) and the assistive Google Gemini AI Suite are now integrated with role-based access control.
             </CardDescription>
           </CardHeader>
         </Card>

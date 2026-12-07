@@ -13,11 +13,13 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { aiApi } from '@/services/aiApi';
 import { appointmentApi } from '@/services/appointmentApi';
 import { doctorApi } from '@/services/doctorApi';
 import { patientApi } from '@/services/patientApi';
 import { ROLES } from '@/utils/roles';
 import { AppShell } from '@/components/layout/AppShell';
+import { AiAssistPanel } from '@/components/ai/AiAssistPanel';
 import {
   AppointmentSlotPicker,
   getTodayDateString,
@@ -108,6 +110,8 @@ export function AppointmentsPage() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [modalError, setModalError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [aiSymptoms, setAiSymptoms] = useState('');
+  const [aiSeverity, setAiSeverity] = useState('moderate');
   const [slotRefreshKey, setSlotRefreshKey] = useState(0);
 
   const [bookForm, setBookForm] = useState({
@@ -728,6 +732,56 @@ export function AppointmentsPage() {
               ))}
             </Select>
           </div>
+
+          {isReceptionist && (
+            <AiAssistPanel
+              title="AI Appointment Assistant"
+              description="Structure intake symptoms and suggest matching departments (non-diagnostic)."
+              buttonLabel="Suggest Department & Reason"
+              isNonDiagnostic
+              disabled={aiSymptoms.trim().length < 10}
+              disabledReason="Enter at least 10 characters of intake notes below to enable AI assistance."
+              onInvoke={() =>
+                aiApi.assistAppointment({
+                  symptoms: aiSymptoms.trim(),
+                  preferredDate: bookForm.date || undefined,
+                  severity: aiSeverity,
+                })
+              }
+              onResultReady={(data) => {
+                if (data?.structuredReason && !bookForm.reason.trim()) {
+                  setBookForm((prev) => ({
+                    ...prev,
+                    reason: data.structuredReason.slice(0, 300),
+                  }));
+                }
+              }}
+            >
+              <div className="grid gap-2 sm:grid-cols-3">
+                <div className="sm:col-span-2">
+                  <Label htmlFor="recep-ai-symptoms">Intake Symptoms (10–1000 chars)</Label>
+                  <Input
+                    id="recep-ai-symptoms"
+                    placeholder="e.g. Patient reports recurring knee pain when walking..."
+                    value={aiSymptoms}
+                    onChange={(e) => setAiSymptoms(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="recep-ai-severity">Severity</Label>
+                  <Select
+                    id="recep-ai-severity"
+                    value={aiSeverity}
+                    onChange={(e) => setAiSeverity(e.target.value)}
+                  >
+                    <option value="mild">Mild</option>
+                    <option value="moderate">Moderate</option>
+                    <option value="severe">Severe</option>
+                  </Select>
+                </div>
+              </div>
+            </AiAssistPanel>
+          )}
 
           <div>
             <Label htmlFor="book-reason">Reason (Optional)</Label>

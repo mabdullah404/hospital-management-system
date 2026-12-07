@@ -9,11 +9,13 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { aiApi } from '@/services/aiApi';
 import { labApi } from '@/services/labApi';
 import { patientApi } from '@/services/patientApi';
 import { serviceCatalogApi } from '@/services/serviceCatalogApi';
 import { ROLES } from '@/utils/roles';
 import { AppShell } from '@/components/layout/AppShell';
+import { AiAssistPanel } from '@/components/ai/AiAssistPanel';
 import { LabOrderModal } from '@/components/labs/LabOrderModal';
 import { LabResultModal } from '@/components/labs/LabResultModal';
 import { Alert, Badge } from '@/components/ui/badge';
@@ -355,6 +357,16 @@ export function LabsPage() {
                           </a>
                         ))}
                       </div>
+                    )}
+
+                    {isDoctor && lab.status === 'Published' && (
+                      <AiAssistPanel
+                        title="AI Lab Report Summarizer"
+                        description="Generate a de-identified assistive summary of structured lab findings."
+                        buttonLabel="Summarize Report"
+                        isClinicalReview
+                        onInvoke={() => aiApi.summarizeReport(lab.id)}
+                      />
                     )}
                   </CardContent>
                 </Card>

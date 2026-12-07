@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Calendar, CalendarClock, Eye, Plus, RefreshCw, XCircle } from 'lucide-react';
+import { aiApi } from '@/services/aiApi';
 import { appointmentApi } from '@/services/appointmentApi';
 import { doctorApi } from '@/services/doctorApi';
 import { AppShell } from '@/components/layout/AppShell';
+import { AiAssistPanel } from '@/components/ai/AiAssistPanel';
 import {
   AppointmentSlotPicker,
   getTodayDateString,
@@ -57,6 +59,8 @@ export function PatientAppointmentsPage() {
   const [modalError, setModalError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [slotRefreshKey, setSlotRefreshKey] = useState(0);
+  const [aiSymptoms, setAiSymptoms] = useState('');
+  const [aiSeverity, setAiSeverity] = useState('moderate');
 
   const [bookForm, setBookForm] = useState({
     doctorProfileId: '',
@@ -403,6 +407,54 @@ export function PatientAppointmentsPage() {
               onChange={(e) => setBookForm((prev) => ({ ...prev, reason: e.target.value }))}
             />
           </div>
+
+          <AiAssistPanel
+            title="AI Appointment Assistant"
+            description="Organize symptoms and see suggested departments (booking aid only)."
+            buttonLabel="Suggest Department & Reason"
+            isNonDiagnostic
+            disabled={aiSymptoms.trim().length < 10}
+            disabledReason="Enter at least 10 characters of symptoms below to enable AI guidance."
+            onInvoke={() =>
+              aiApi.assistAppointment({
+                symptoms: aiSymptoms.trim(),
+                preferredDate: bookForm.date || undefined,
+                severity: aiSeverity,
+              })
+            }
+            onResultReady={(data) => {
+              if (data?.structuredReason && !bookForm.reason.trim()) {
+                setBookForm((prev) => ({
+                  ...prev,
+                  reason: data.structuredReason.slice(0, 300),
+                }));
+              }
+            }}
+          >
+            <div className="grid gap-2 sm:grid-cols-3">
+              <div className="sm:col-span-2">
+                <Label htmlFor="patient-ai-symptoms">Describe Symptoms (10–1000 chars)</Label>
+                <Input
+                  id="patient-ai-symptoms"
+                  placeholder="e.g. Persistent mild chest tightness for two days..."
+                  value={aiSymptoms}
+                  onChange={(e) => setAiSymptoms(e.target.value)}
+                />
+              </div>
+              <div>
+                <Label htmlFor="patient-ai-severity">Severity</Label>
+                <Select
+                  id="patient-ai-severity"
+                  value={aiSeverity}
+                  onChange={(e) => setAiSeverity(e.target.value)}
+                >
+                  <option value="mild">Mild</option>
+                  <option value="moderate">Moderate</option>
+                  <option value="severe">Severe</option>
+                </Select>
+              </div>
+            </div>
+          </AiAssistPanel>
 
           <div className="flex justify-end gap-2 pt-2">
             <Button

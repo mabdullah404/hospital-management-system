@@ -8,6 +8,7 @@ import { requestIdMiddleware } from './middlewares/requestId.js';
 import { sanitizeRequest } from './middlewares/sanitize.js';
 import { errorHandler, notFoundHandler } from './middlewares/errorHandler.js';
 import { createAuthRouter } from './routes/auth.routes.js';
+import { createAiRouter } from './routes/ai.routes.js';
 import { createAdmissionRouter } from './routes/admission.routes.js';
 import { createAppointmentRouter } from './routes/appointment.routes.js';
 import { createEncounterRouter } from './routes/encounter.routes.js';
@@ -94,6 +95,7 @@ export function createApp() {
   app.use('/api/v1/pharmacy', createPharmacyRouter());
   app.use('/api/v1/files', createFileRouter());
   app.use('/api/v1/reports', createReportRouter());
+  app.use('/api/v1/ai', createAiRouter());
   app.use('/api/v1/protected', createProtectedRouter());
 
   app.use(notFoundHandler);

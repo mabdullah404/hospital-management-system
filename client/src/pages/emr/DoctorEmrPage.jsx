@@ -14,12 +14,14 @@ import {
   Stethoscope,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { aiApi } from '@/services/aiApi';
 import { appointmentApi } from '@/services/appointmentApi';
 import { labApi } from '@/services/labApi';
 import { medicalRecordsApi } from '@/services/medicalRecordsApi';
 import { patientApi } from '@/services/patientApi';
 import { serviceCatalogApi } from '@/services/serviceCatalogApi';
 import { AppShell } from '@/components/layout/AppShell';
+import { AiAssistPanel } from '@/components/ai/AiAssistPanel';
 import { LabOrderModal } from '@/components/labs/LabOrderModal';
 import { VitalsCaptureModal } from '@/components/medical/VitalsCaptureModal';
 import { PrescriptionFormModal } from '@/components/prescriptions/PrescriptionFormModal';
@@ -501,6 +503,16 @@ export function DoctorEmrPage() {
         ) : (
           emr && (
             <>
+              <AiAssistPanel
+                title="AI Clinical Notes Summarizer"
+                description="Summarize recent authorized encounter notes with direct identifiers stripped."
+                buttonLabel="Summarize Clinical Notes"
+                isClinicalReview
+                disabled={!emr.encounters?.length}
+                disabledReason="At least one authorized encounter note is required to summarize."
+                onInvoke={() => aiApi.summarizeNotes(selectedPatientId, 5)}
+              />
+
               {/* Clinical Header */}
               <Card>
                 <CardHeader>

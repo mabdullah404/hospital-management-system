@@ -16,12 +16,14 @@ import {
   YAxis,
 } from 'recharts';
 import { useAuth } from '@/context/AuthContext';
+import { aiApi } from '@/services/aiApi';
 import { departmentApi } from '@/services/departmentApi';
 import { reportsApi } from '@/services/reportsApi';
 import { settingsApi } from '@/services/settingsApi';
 import { formatMinorMoney } from '@/utils/money';
 import { ROLES } from '@/utils/roles';
 import { AppShell } from '@/components/layout/AppShell';
+import { AiAssistPanel } from '@/components/ai/AiAssistPanel';
 import { AnalyticsChartCard } from '@/components/reports/AnalyticsChartCard';
 import { Alert, Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -39,6 +41,7 @@ export function ReportsPage() {
 
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
+  const [aiFocus, setAiFocus] = useState('combined');
   const [departmentId, setDepartmentId] = useState('');
   const [departments, setDepartments] = useState([]);
 
@@ -266,6 +269,36 @@ export function ReportsPage() {
 
             {(isSuperAdmin || isAccountant) && financial && (
               <>
+                <AiAssistPanel
+                  title="AI Hospital Analytics"
+                  description="Generate executive insights strictly from aggregated, non-identifiable facility totals."
+                  buttonLabel="Analyze Facility Metrics"
+                  onInvoke={() => {
+                    const today = new Date().toISOString().slice(0, 10);
+                    return aiApi.analyzeHospitalMetrics({
+                      from: fromDate || '2026-01-01',
+                      to: toDate || today,
+                      focus: isAccountant ? 'finance' : aiFocus,
+                    });
+                  }}
+                >
+                  {isSuperAdmin && (
+                    <div className="max-w-xs">
+                      <Label htmlFor="ai-analytics-focus">Analytics Focus</Label>
+                      <select
+                        id="ai-analytics-focus"
+                        value={aiFocus}
+                        onChange={(e) => setAiFocus(e.target.value)}
+                        className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                      >
+                        <option value="combined">Combined (Operations + Finance)</option>
+                        <option value="operations">Operations Only</option>
+                        <option value="finance">Finance Only</option>
+                      </select>
+                    </div>
+                  )}
+                </AiAssistPanel>
+
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
                   <Card>
                     <CardHeader className="pb-2">

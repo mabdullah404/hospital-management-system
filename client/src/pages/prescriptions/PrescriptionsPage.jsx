@@ -2,10 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, Edit2, FileText, Lock, Pill, Plus } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { aiApi } from '@/services/aiApi';
 import { medicalRecordsApi } from '@/services/medicalRecordsApi';
 import { patientApi } from '@/services/patientApi';
 import { prescriptionApi } from '@/services/prescriptionApi';
 import { AppShell } from '@/components/layout/AppShell';
+import { AiAssistPanel } from '@/components/ai/AiAssistPanel';
 import { PrescriptionFormModal } from '@/components/prescriptions/PrescriptionFormModal';
 import { Alert, Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -301,6 +303,15 @@ export function PrescriptionsPage() {
                       <p className="text-xs text-slate-600">
                         <span className="font-semibold text-slate-700">Notes:</span> {rx.notes}
                       </p>
+                    )}
+
+                    {rx.status === 'Finalized' && (
+                      <AiAssistPanel
+                        title="AI Prescription Explanation"
+                        description="Generate a plain-language medication breakdown and discussion points."
+                        buttonLabel="Explain Prescription"
+                        onInvoke={() => aiApi.explainPrescription(rx.id)}
+                      />
                     )}
                   </CardContent>
                 </Card>
