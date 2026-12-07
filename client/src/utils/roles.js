@@ -67,7 +67,7 @@ export function getSidebarItemsForRole(role) {
       { label: 'Overview', to: '/app/admin', implemented: true, exact: true },
       { label: 'Staff & Roles', to: '/app/admin/users', implemented: true, exact: false },
       { label: 'Patients', to: '/app/patients', implemented: true, exact: false },
-      { label: 'Departments', to: home, implemented: false, exact: true },
+      { label: 'Departments', to: '/app/admin/departments', implemented: true, exact: false },
       { label: 'Service Catalog', to: home, implemented: false, exact: true },
       { label: 'Audit Logs', to: home, implemented: false, exact: true },
       { label: 'My Profile & Security', to: '/app/profile', implemented: true, exact: true },

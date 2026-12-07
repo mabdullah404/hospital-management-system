@@ -8,6 +8,7 @@ import { LoginPage } from '@/pages/LoginPage';
 import { RegisterPage } from '@/pages/RegisterPage';
 import { RoleDashboardShellPage } from '@/pages/RoleDashboardShellPage';
 import { StaffManagementPage } from '@/pages/admin/StaffManagementPage';
+import { DepartmentManagementPage } from '@/pages/admin/DepartmentManagementPage';
 import { PatientsDirectoryPage } from '@/pages/patients/PatientsDirectoryPage';
 import { PatientDetailPage } from '@/pages/patients/PatientDetailPage';
 import { MyPatientProfilePage } from '@/pages/patients/MyPatientProfilePage';
@@ -30,6 +31,7 @@ export function App() {
             <Route element={<RoleRoute allowedRoles={[ROLES.SUPER_ADMIN]} />}>
               <Route path="/app/admin" element={<RoleDashboardShellPage />} />
               <Route path="/app/admin/users" element={<StaffManagementPage />} />
+              <Route path="/app/admin/departments" element={<DepartmentManagementPage />} />
             </Route>
 
             <Route element={<RoleRoute allowedRoles={[ROLES.DOCTOR]} />}>

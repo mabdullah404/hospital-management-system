@@ -122,6 +122,25 @@ export function RoleDashboardShellPage() {
           </Card>
         )}
 
+        {user?.role === ROLES.SUPER_ADMIN && (
+          <Card className="border-blue-200 bg-blue-50/40">
+            <CardHeader className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+              <div>
+                <CardTitle className="flex items-center gap-2">
+                  <Users className="h-5 w-5 text-blue-600" />
+                  Module 3: Department Management
+                </CardTitle>
+                <CardDescription className="mt-1">
+                  Configure clinical departments, unique codes, and active or archived status.
+                </CardDescription>
+              </div>
+              <Link to="/app/admin/departments">
+                <Button>Open Department Directory</Button>
+              </Link>
+            </CardHeader>
+          </Card>
+        )}
+
         <Card className="border-blue-200 bg-blue-50/40">
           <CardHeader className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div>
@@ -147,7 +166,7 @@ export function RoleDashboardShellPage() {
           <CardHeader>
             <CardTitle>Upcoming Modules in Development Order</CardTitle>
             <CardDescription>
-              Remaining hospital modules (Departments, Doctors, Appointments, EMR,
+              Remaining hospital modules (Doctors, Appointments, EMR,
               Prescriptions, Labs, Pharmacy, Billing, Admissions, Reports, and Gemini AI) will be
               built sequentially one approved module at a time.
             </CardDescription>
