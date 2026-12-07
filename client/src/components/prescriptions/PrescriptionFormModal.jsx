@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle2, Plus, Trash2 } from 'lucide-react';
+import { pharmacyApi } from '@/services/pharmacyApi';
 import { prescriptionApi } from '@/services/prescriptionApi';
 import { Alert } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -10,6 +11,7 @@ const ROUTE_OPTIONS = ['Oral', 'IV', 'IM', 'Subcutaneous', 'Topical', 'Inhalatio
 
 function createEmptyMedication() {
   return {
+    medicationId: null,
     name: '',
     dosage: '',
     frequency: '',
@@ -32,10 +34,29 @@ export function PrescriptionFormModal({
 
   const [encounterId, setEncounterId] = useState('');
   const [medications, setMedications] = useState([createEmptyMedication()]);
+  const [catalogMeds, setCatalogMeds] = useState([]);
   const [notes, setNotes] = useState('');
   const [confirmFinalize, setConfirmFinalize] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    pharmacyApi
+      .getMedications({ isActive: 'true', limit: 100 })
+      .then((res) => {
+        if (active) {
+          setCatalogMeds(res.data?.medications || []);
+        }
+      })
+      .catch(() => {
+        if (active) setCatalogMeds([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -47,6 +68,7 @@ export function PrescriptionFormModal({
       setMedications(
         existingPrescription.medications?.length
           ? existingPrescription.medications.map((m) => ({
+              medicationId: m.medicationId || null,
               name: m.name || '',
               dosage: m.dosage || '',
               frequency: m.frequency || '',
@@ -110,6 +132,7 @@ export function PrescriptionFormModal({
       }
 
       const item = {
+        ...(m.medicationId ? { medicationId: m.medicationId } : {}),
         name: m.name.trim(),
         dosage: m.dosage.trim(),
         frequency: m.frequency.trim(),
@@ -276,6 +299,44 @@ export function PrescriptionFormModal({
                     </button>
                   )}
                 </div>
+
+                {catalogMeds.length > 0 && (
+                  <div>
+                    <Label htmlFor={`med-catalog-${idx}`}>Catalog Medication (Optional)</Label>
+                    <select
+                      id={`med-catalog-${idx}`}
+                      value={med.medicationId || ''}
+                      onChange={(e) => {
+                        const selectedId = e.target.value || null;
+                        if (!selectedId) {
+                          updateMedication(idx, 'medicationId', null);
+                          return;
+                        }
+                        const found = catalogMeds.find((c) => c.id === selectedId);
+                        setMedications((prev) =>
+                          prev.map((row, rIdx) =>
+                            rIdx === idx
+                              ? {
+                                  ...row,
+                                  medicationId: selectedId,
+                                  name: found ? found.name : row.name,
+                                  dosage: !row.dosage && found ? found.strength : row.dosage,
+                                }
+                              : row
+                          )
+                        );
+                      }}
+                      className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    >
+                      <option value="">Free-text / Custom Medication</option>
+                      {catalogMeds.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name} ({c.sku}) — Stock: {c.stockQuantity}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
                 <div className="grid gap-2.5 sm:grid-cols-2">
                   <div>

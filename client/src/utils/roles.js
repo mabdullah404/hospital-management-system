@@ -71,6 +71,7 @@ export function getSidebarItemsForRole(role) {
       { label: 'Doctors', to: '/app/admin/doctors', implemented: true, exact: false },
       { label: 'Appointments', to: '/app/appointments', implemented: true, exact: false },
       { label: 'Service Catalog', to: '/app/services', implemented: true, exact: false },
+      { label: 'Pharmacy Catalog', to: '/app/pharmacy/catalog', implemented: true, exact: false },
       { label: 'Audit Logs', to: home, implemented: false, exact: true },
       { label: 'My Profile & Security', to: '/app/profile', implemented: true, exact: true },
     ];
@@ -84,6 +85,8 @@ export function getSidebarItemsForRole(role) {
       { label: 'Patient EMR', to: '/app/emr', implemented: true, exact: false },
       { label: 'Prescriptions', to: '/app/prescriptions', implemented: true, exact: false },
       { label: 'Lab Orders', to: '/app/labs', implemented: true, exact: false },
+      { label: 'Pharmacy Catalog', to: '/app/pharmacy/catalog', implemented: true, exact: false },
+      { label: 'Pharmacy Dispense', to: '/app/pharmacy/dispense', implemented: true, exact: false },
     ],
     [ROLES.RECEPTIONIST]: [
       { label: 'Front Desk', to: home, implemented: true, exact: true },
@@ -96,11 +99,14 @@ export function getSidebarItemsForRole(role) {
       { label: 'Patients', to: '/app/patients', implemented: true, exact: false },
       { label: 'Triage Queue', to: '/app/appointments', implemented: true, exact: false },
       { label: 'Lab Samples', to: '/app/labs', implemented: true, exact: false },
+      { label: 'Pharmacy Catalog', to: '/app/pharmacy/catalog', implemented: true, exact: false },
+      { label: 'Pharmacy Dispense', to: '/app/pharmacy/dispense', implemented: true, exact: false },
       { label: 'Inpatient Wards', to: home, implemented: false, exact: true },
     ],
     [ROLES.ACCOUNTANT]: [
       { label: 'Finance Home', to: home, implemented: true, exact: true },
       { label: 'Patients', to: '/app/patients', implemented: true, exact: false },
+      { label: 'Pharmacy Pricing', to: '/app/pharmacy/catalog', implemented: true, exact: false },
       { label: 'Invoices', to: home, implemented: false, exact: true },
       { label: 'Payments Ledger', to: home, implemented: false, exact: true },
       { label: 'Financial Reports', to: home, implemented: false, exact: true },

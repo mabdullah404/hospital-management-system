@@ -309,11 +309,43 @@ export function RoleDashboardShellPage() {
           </Card>
         )}
 
+        {[ROLES.SUPER_ADMIN, ROLES.ACCOUNTANT, ROLES.DOCTOR, ROLES.NURSE].includes(user?.role) && (
+          <Card className="border-amber-200 bg-amber-50/40">
+            <CardHeader className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+              <div>
+                <CardTitle className="flex items-center gap-2">
+                  <Pill className="h-5 w-5 text-amber-600" />
+                  Module 9: Pharmacy Management
+                </CardTitle>
+                <CardDescription className="mt-1">
+                  {user?.role === ROLES.SUPER_ADMIN
+                    ? 'Manage medication catalog, reorder thresholds, minor-unit pricing, and stock.'
+                    : user?.role === ROLES.ACCOUNTANT
+                      ? 'Review medication inventory and update integer minor-unit pricing.'
+                      : 'View medication stock and dispense finalized prescriptions atomically.'}
+                </CardDescription>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Link to="/app/pharmacy/catalog">
+                  <Button variant={[ROLES.DOCTOR, ROLES.NURSE].includes(user?.role) ? 'secondary' : 'default'}>
+                    {user?.role === ROLES.ACCOUNTANT ? 'Open Pharmacy Pricing' : 'Open Pharmacy Catalog'}
+                  </Button>
+                </Link>
+                {[ROLES.DOCTOR, ROLES.NURSE].includes(user?.role) && (
+                  <Link to="/app/pharmacy/dispense">
+                    <Button>Open Dispense Queue</Button>
+                  </Link>
+                )}
+              </div>
+            </CardHeader>
+          </Card>
+        )}
+
         <Card>
           <CardHeader>
             <CardTitle>Upcoming Modules in Development Order</CardTitle>
             <CardDescription>
-              Remaining hospital modules (Pharmacy, Billing, Admissions, Reports, and Gemini AI)
+              Remaining hospital modules (Billing, Admissions, Reports, and Gemini AI)
               will be built sequentially one approved module at a time.
             </CardDescription>
           </CardHeader>

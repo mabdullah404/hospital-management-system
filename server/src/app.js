@@ -12,6 +12,7 @@ import { createAppointmentRouter } from './routes/appointment.routes.js';
 import { createEncounterRouter } from './routes/encounter.routes.js';
 import { createFileRouter } from './routes/file.routes.js';
 import { createLabRouter } from './routes/lab.routes.js';
+import { createPharmacyRouter } from './routes/pharmacy.routes.js';
 import { createPrescriptionRouter } from './routes/prescription.routes.js';
 import { createServiceRouter } from './routes/service.routes.js';
 import { createVitalsRouter } from './routes/vitals.routes.js';
@@ -81,6 +82,7 @@ export function createApp() {
   app.use('/api/v1/prescriptions', createPrescriptionRouter());
   app.use('/api/v1/services', createServiceRouter());
   app.use('/api/v1/labs', createLabRouter());
+  app.use('/api/v1/pharmacy', createPharmacyRouter());
   app.use('/api/v1/files', createFileRouter());
   app.use('/api/v1/protected', createProtectedRouter());
 

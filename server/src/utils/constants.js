@@ -14,6 +14,7 @@ export const AUDIT_DOMAINS = Object.freeze({
   RBAC: 'rbac',
   ADMIN: 'admin',
   CLINICAL: 'clinical',
+  PHARMACY: 'pharmacy',
   ADMISSION: 'admission',
   BILLING: 'billing',
   AI: 'ai',

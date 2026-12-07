@@ -19,6 +19,8 @@ import { AppointmentsPage } from '@/pages/appointments/AppointmentsPage';
 import { PatientAppointmentsPage } from '@/pages/appointments/PatientAppointmentsPage';
 import { DoctorEmrPage } from '@/pages/emr/DoctorEmrPage';
 import { LabsPage } from '@/pages/labs/LabsPage';
+import { PharmacyCatalogPage } from '@/pages/pharmacy/PharmacyCatalogPage';
+import { PharmacyDispensePage } from '@/pages/pharmacy/PharmacyDispensePage';
 import { PrescriptionsPage } from '@/pages/prescriptions/PrescriptionsPage';
 import { ProfilePage } from '@/pages/ProfilePage';
 import { UnauthorizedPage } from '@/pages/UnauthorizedPage';
@@ -126,6 +128,22 @@ export function App() {
 
             <Route element={<RoleRoute allowedRoles={[ROLES.DOCTOR, ROLES.NURSE]} />}>
               <Route path="/app/labs" element={<LabsPage />} />
+              <Route path="/app/pharmacy/dispense" element={<PharmacyDispensePage />} />
+            </Route>
+
+            <Route
+              element={
+                <RoleRoute
+                  allowedRoles={[
+                    ROLES.SUPER_ADMIN,
+                    ROLES.ACCOUNTANT,
+                    ROLES.DOCTOR,
+                    ROLES.NURSE,
+                  ]}
+                />
+              }
+            >
+              <Route path="/app/pharmacy/catalog" element={<PharmacyCatalogPage />} />
             </Route>
 
             <Route element={<RoleRoute allowedRoles={[ROLES.PATIENT]} />}>
