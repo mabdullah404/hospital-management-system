@@ -59,8 +59,8 @@ export function getAuthCookieOptions() {
   const env = getEnv();
   return {
     httpOnly: true,
-    sameSite: 'lax',
-    secure: env.isProd,
+    sameSite: env.cookieSameSite,
+    secure: env.isProd || env.cookieSameSite === 'none',
     path: '/',
     maxAge: parseDurationToMs(env.jwtExpiresIn),
   };
@@ -73,8 +73,8 @@ export function getClearCookieOptions() {
   const env = getEnv();
   return {
     httpOnly: true,
-    sameSite: 'lax',
-    secure: env.isProd,
+    sameSite: env.cookieSameSite,
+    secure: env.isProd || env.cookieSameSite === 'none',
     path: '/',
   };
 }

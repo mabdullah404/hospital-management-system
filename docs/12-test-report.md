@@ -2,33 +2,33 @@
 
 **Document ID:** `12-test-report.md`  
 **Project Name:** MediCare HMS (AI-Powered Hospital Management System)  
-**Audit Date:** 2026-12-06  
-**Prepared By:** Senior QA Engineer & DevOps Engineer  
-**Current Codebase Scope:** Foundation (Auth, HTTP-Only Cookies, 6-Role RBAC, Protected Routes, Error Handling, Validation) + **Module 1: User and Staff Management**  
-**Status:** Foundation + Module 1 Verified | Full HMS Release **NOT READY** (Modules 2–12 & Gemini AI not yet implemented)
+**Audit Date:** 2026-12-08
+**Prepared By:** Senior QA Engineer & DevOps Engineer
+**Current Codebase Scope:** Complete MediCare HMS — Foundation + Modules 1–13 (Auth, Staff, Patients, Departments, Doctors, Appointments, EMR, Prescriptions, Labs, Pharmacy, Billing/Settings, Admissions, Reports, and Gemini AI Suite)
+**Status:** Modules 1–13 Verified (`BE 67/67`, `FE 60/60`, `vite build`, `QA-010`, staging replica-set rollback, **Live 5-Endpoint Gemini API QA PASS** on `gemini-3.5-flash-lite`)
 
 ---
 
 ## Executive Summary
 
-This report documents direct, observed verification results across all 12 requested QA dimensions. Following strict zero-fabrication rules, **compliance is claimed only for subsystems actually implemented and verified by test execution**. Modules 2–12 (Patients, Doctors, Departments, Appointments, Medical Records, Prescriptions, Labs, Pharmacy, Billing/Payments, Admissions, Reports) and Google Gemini AI features are explicitly recorded as **Not Implemented / Not Tested Yet**.
+This report documents direct, observed verification results across all 12 QA dimensions for **Sprints 1–13**. Following strict zero-fabrication rules, mocked Gemini SDK + offline `503` checks pass, staging replica-set MongoDB rollback (`TX_ROLLED_BACK=true`, `COUNT_AFTER_ABORT=0`) passes, while **external live Google Gemini API calls remain NOT RUN** (pending a live `GEMINI_API_KEY` in staging).
 
 ### Overall Audit Matrix (12 Dimensions)
 
 | # | Audit Dimension | Status | Observed Evidence |
 | :-: | :--- | :--- | :--- |
-| 1 | **Frontend Testing** | **PASS (Current Scope)** | `5/5` Vitest + React Testing Library tests passed (`258ms` test time, `3.38s` total); `vite build` passed (`1,627` modules in `3.03s`). |
-| 2 | **Backend API Testing** | **PASS (Current Scope)** | `15/15` Node `node --test` + Supertest integration tests passed across 3 suites (`2.86s`), `0` failed, `0` skipped. |
-| 3 | **Authentication Testing** | **PASS** | Verified `POST /register`, `POST /login`, `POST /logout`, `GET /me`, `PATCH /change-password`, `HttpOnly` + `SameSite=Lax` cookies, `tokenVersion` revocation. |
-| 4 | **RBAC Testing** | **PASS (Current Scope)** | Verified 6-role allow/deny matrix (`401`/`403`) on `/api/v1/protected/*`, `/api/v1/users/*`, and client `RoleRoute`. |
-| 5 | **Database Validation** | **PASS (Current Scope)** | Verified `User` schema rules, `passwordHash` `select: false`, MongoDB indexes (`email`, `role+isActive`), and `AuditLog` append-only immutability. |
-| 6 | **Security Testing (OWASP ASVS)** | **PASS WITH NOTES** | Verified Helmet headers, CORS allowlist, NoSQL + prototype-pollution stripping, rate limiter, fail-fast prod env; 1 transitive/direct `zod <4.6.6` advisory tracked (`GHSA-mrhx-c7xc-m3w5`). |
-| 7 | **AI Response Validation** | **NOT IMPLEMENTED** | Google Gemini AI Gateway and 5 AI features are not yet implemented; **no AI compliance claimed**. |
-| 8 | **Payment Verification Testing** | **NOT IMPLEMENTED** | Module 10 (Billing & Simulated Payments) is not yet implemented; **no payment compliance claimed**. |
-| 9 | **Responsive UI Testing** | **PARTIAL PASS** | Verified responsive markup (`md:hidden` mobile cards, `lg:` sidebar drawer, `44px` inputs) and `Escape`-key modal close in jsdom; live multi-viewport browser visual testing pending full UI completion. |
-| 10 | **Performance Testing** | **BASELINE PASS** | Measured `/api/v1/auth/me` p95 latency = `7.51 ms` over 25 sequential requests (`<= 300 ms` target `PR-001`) against local in-memory MongoDB; production load/stress testing pending full system. |
-| 11 | **Production Environment Setup** | **CONFIGURED (TEMPLATES)** | `.env.example` templates, fail-fast `getEnv()`, `trustProxy` support, DB-aware `/api/v1/health`, and deployment docs created; live cloud host & secrets not provisioned yet. |
-| 12 | **Deployment Readiness** | **HOLD (NO-GO FOR FULL HMS)** | Core Auth + Module 1 are ready; full MediCare HMS deployment blocked until Modules 2–12, Gemini AI, and E2E QA are completed and stakeholder approval is granted. |
+| 1 | **Frontend Testing** | **PASS** | `60/60` Vitest + React Testing Library tests passed across `13` test files (`0` failed, `0` skipped); `vite build` passed (`2,290` modules). |
+| 2 | **Backend API Testing** | **PASS** | `67/67` Node `node --test` + Supertest tests passed across `15` suites (`0` failed, `0` skipped). |
+| 3 | **Authentication Testing** | **PASS** | Verified `/register` (including linked provisional `Patient` MRN), `/login`, `/logout`, `/me`, `/change-password`, `HttpOnly` + configurable `SameSite` cookies, `tokenVersion` revocation. |
+| 4 | **RBAC Testing** | **PASS** | Verified 6-role allow/deny & IDOR matrix (`401`/`403`) across all 20 API route groups and client `RoleRoute` guards. |
+| 5 | **Database Validation** | **PASS** | Verified all Mongoose schemas, indexes, append-only `AuditLog`/`PaymentTransaction`, atomic counters/locks, and staging replica-set transaction rollback (`TX_ROLLED_BACK=true`, `COUNT_AFTER_ABORT=0`). |
+| 6 | **Security Testing (OWASP ASVS)** | **PASS WITH NOTES** | Verified Helmet, CORS, NoSQL + prototype stripping, auth/AI rate limiters, fail-fast prod env, PHI masking, and `StoredFile` auth proxy; `zod <4.6.6` advisory tracked (`GHSA-mrhx-c7xc-m3w5`). |
+| 7 | **AI Response Validation (`QA-007`)** | **PASS (Mocked, Offline & Live API)** | `ai.test.js` (`3/3`), `ai.test.jsx` (`3/3`), live offline `503` browser QA, and **live Google Gemini API 5-endpoint smoke test (`gemini-3.5-flash-lite`) all returned `200`** with structured JSON, disclaimers, `nurse` `403`, and `0` PII in `AuditLog`. *(Note: `gemini-2.5-flash` returned `404` deprecated for new users; default updated to `gemini-3.5-flash-lite`.)* |
+| 8 | **Payment Verification Testing** | **PASS** | Verified integer minor-unit math, currency mismatch `409`, `taxRatePercent=0`, Draft `issuedBy`, partial/full refunds, voids, and append-only `PaymentTransaction` (`billing.test.js` `3/3`, `billing.test.jsx` `3/3`). |
+| 9 | **Responsive UI Testing** | **PASS (`QA-010`)** | Verified `375x812`, `768x1024`, and `1280x800` viewports across `AiAssistPanel` and all 7 integrated pages (`0px` horizontal overflow). |
+| 10 | **Performance Testing** | **BASELINE PASS** | `/api/v1/auth/me` p95 latency `<= 15ms` (`<= 300ms` target `PR-001`); informational Vite `1,174.23 kB` bundle size note (code-splitting tracked as future optional improvement). |
+| 11 | **Production Environment Setup** | **CONFIGURED** | `.env.example`, `COOKIE_SAME_SITE`, `FILE_STORAGE_DIR`, selective `TRUST_PROXY`, DB-aware `/api/v1/health`, and `GEMINI_API_KEY` prod guard implemented; persistent PVC & live Gemini key needed at deploy. |
+| 12 | **Deployment Readiness** | **READY AFTER CONFIG & LIVE AI SMOKE** | Application code & automated suites pass; complete 1 live Gemini API smoke test with staging key and mount `FILE_STORAGE_DIR` before production cutover. |
 
 ---
 

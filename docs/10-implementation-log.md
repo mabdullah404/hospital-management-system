@@ -527,3 +527,26 @@ Delivered end-to-end **Department Management (Module 3)** in pure JavaScript/JSX
 - **Vite Production Build (`client` `npm.cmd run build`):** Passed (`vite v6.4.6`, `2290` modules in `6.88s`, `dist/assets/index-FOOvJQbi.js` `1,174.31 kB`, informational chunk-size warning), `TS_COUNT=0`.
 - **Live Integration QA (`http://localhost:5173` + ephemeral `MongoMemoryServer` port `5000`, offline mode without live `GEMINI_API_KEY`):** Verified all 6 canonical roles (`super_admin`, `doctor`, `nurse`, `receptionist`, `accountant`, `patient`), live `403` for `nurse` on `report-summary`/`notes-summary`, live `503` offline fallback + Retry across all 5 AI triggers after fixing `aiApi.js` JSON body serialization, zero console errors, and zero secret exposure. External live Gemini API call testing is **NOT RUN** (no live key configured in local `.env`).
 - **Multi-Viewport Responsive QA (`QA-010`):** Verified `AiAssistPanel` across all 7 integrated pages at `375x812` (mobile), `768x1024` (tablet), and `1280x800` (desktop) with `0px` horizontal scroll overflow and clean badge/button/alert wrapping (`503` alert + `Retry` verified at `375px` and `768px`). *(Minor pre-existing observation outside Sprint 13 scope: fixed `44px` Doctor `<select>` in `AppointmentSlotPicker` wraps long option text at `375px`/`768px`.)*
+
+
+---
+
+## Entry 16 — Mandatory Production Readiness Remediation
+
+**Date:** 2026-12-08
+**Status:** Complete (Working Tree — Pending User Commit Approval; Stage 3 Optional Polish Excluded)
+
+### 1. Stage 1 — Environment, Cookie Topology & Storage Config (`server/`, `docs/`)
+- Extended `server/src/config/env.js` and `server/src/utils/jwt.js` with `COOKIE_SAME_SITE` (`lax` default; `strict` / `none` validated, auto-enabling `secure: true` for `none`), `FILE_STORAGE_DIR` awareness, and strict `TRUST_PROXY` (`process.env.TRUST_PROXY === 'true'` only when behind an actual trusted proxy).
+- Updated `server/.env.example` and `docs/14-environment-variables.md` with `COOKIE_SAME_SITE`, `FILE_STORAGE_DIR`, and `TRUST_PROXY` topology guidance.
+
+### 2. Stage 2 — Staging Replica-Set MongoDB & Live Gemini Verification
+- **Staging Replica-Set MongoDB:** Verified live connection and real multi-document transaction rollback (`session.withTransaction` intentional abort -> `TX_ROLLED_BACK=true`, `COUNT_AFTER_ABORT=0`) against configured replica-set `MONGO_URI` using an isolated temporary collection (zero HMS collections modified).
+- **Live External Gemini API Smoke Test (`QA-007`):**
+  - Initial probe against `gemini-2.5-flash` failed with Google API `404 NOT_FOUND` (`"models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite"`).
+  - Updated default `GEMINI_MODEL` in `server/src/config/env.js`, `server/.env.example`, `docs/07-api-documentation.md`, and `docs/14-environment-variables.md` to `gemini-3.5-flash-lite`.
+  - Executed live synthetic smoke tests against real Google Gemini API (`gemini-3.5-flash-lite`) in isolated `MongoMemoryServer`: all 5 endpoints (`/ai/report-summary`, `/ai/notes-summary`, `/ai/prescription-explanation`, `/ai/appointment-assistant`, `/ai/hospital-analytics`) returned **HTTP 200** with valid structured JSON + mandatory disclaimers, `nurse` received **403**, `AuditLog` (`domain: 'ai'`) recorded `5` entries with `0` PHI leakage, and zero clinical records were mutated.
+
+### 3. Stage 4 — Release, Security, Test & Roadmap Documentation Refresh
+- Updated `docs/12-deployment-guide.md`, `docs/12-security-audit.md`, `docs/12-test-report.md`, `docs/15-production-readme.md`, and `docs/09-development-roadmap.md` to reflect Sprints 1–13 accurately while keeping live external Gemini smoke testing and final stakeholder sign-off pending.
+- Excluded optional Stage 3 improvements (Vite `manualChunks` / `React.lazy`, `Payments Ledger` sidebar cleanup, `AppointmentSlotPicker` select wrapping, post-logout redirect tweak) for future work per approved scope.

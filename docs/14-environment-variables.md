@@ -27,10 +27,12 @@ Reference template: [server/.env.example](../server/.env.example)
 | `JWT_SECRET` | **Yes** | — | 64-char hex/base64 random string | **Minimum 32 chars**; placeholders rejected at boot. Rotate to invalidate all existing sessions. |
 | `JWT_EXPIRES_IN` | No | `8h` | `8h` (supports `s`, `m`, `h`, `d`) | Controls both JWT `exp` claim and HTTP-only cookie `maxAge`. |
 | `COOKIE_NAME` | No | `medicare_token` | `medicare_token` | Name of the `HttpOnly` session cookie. |
+| `COOKIE_SAME_SITE` | No | `lax` | `lax` \| `strict` \| `none` | Cookie `SameSite` policy. Keep `lax` for same-site/reverse-proxy hosting; use `none` only when cross-site HTTPS deployment requires it (`Secure` is auto-enabled for `none`). |
+| `FILE_STORAGE_DIR` | No (Prod PVC rec.) | `./storage/private` | `/var/data/medicare/private` | Local directory for uploaded `StoredFile` lab attachments. Mount a persistent volume in containerized/cloud production. |
 | `CLIENT_URL` | **Yes (Prod)** | `http://localhost:5173` | `https://app.medicare.example.com` | Allowed CORS origin(s). Supports comma-separated list for multiple allowed frontends. |
-| `TRUST_PROXY` | No | `false` (`true` in prod) | `true` \| `false` | Enables Express `trust proxy = 1` behind Nginx/load balancers for `req.ip` and rate limiting. |
+| `TRUST_PROXY` | No | `false` | `true` \| `false` | Enables Express `trust proxy = 1`. Enable (`true`) **only** when deployed behind an actual trusted reverse proxy/load balancer. |
 | `GEMINI_API_KEY` | **Yes (Prod)** / Optional (Dev/Test) | — | Server-only Google AI key | Used exclusively by backend `@google/genai` gateway. Missing/placeholder key fails startup in `production`; dev/test starts cleanly and returns `503` on `/api/v1/ai/*`. **Never expose to `/client`.** |
-| `GEMINI_MODEL` | No | `gemini-2.5-flash` | `gemini-2.5-flash` | Optional model override for server-side Gemini calls. |
+| `GEMINI_MODEL` | No | `gemini-3.5-flash-lite` | `gemini-3.5-flash-lite` | Optional model override for server-side Gemini calls (`gemini-2.5-flash` deprecated for new users). |
 | `SEED_DEFAULT_PASSWORD` | Dev Only | `MediCare@2026` | Strong dev password | Optional override for `npm run seed` (`seedUsers.js` refuses to run in `production`). |
 
 ### Generating a Strong `JWT_SECRET`

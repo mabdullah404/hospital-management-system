@@ -2,9 +2,9 @@
 
 **Document ID:** `12-deployment-guide.md`  
 **Project Name:** MediCare HMS  
-**Last Updated:** 2026-12-06  
+**Last Updated:** 2026-12-08
 **Prepared By:** Senior DevOps Engineer  
-**Deployment Status:** **DO NOT DEPLOY YET** — Foundation + Module 1 verified; full deployment requires completion of Modules 2–12, Gemini AI, end-to-end QA, and explicit stakeholder approval.
+**Deployment Status:** **READY AFTER REQUIRED CONFIGURATION & LIVE GEMINI SMOKE TEST** — Modules 1–13 (`BE 67/67`, `FE 60/60`, `vite build`, `QA-010`, and staging replica-set transaction rollback) verified; final production go-live requires configuring a live `GEMINI_API_KEY`, persistent `FILE_STORAGE_DIR` volume, and matching `COOKIE_SAME_SITE` / `TRUST_PROXY` proxy settings.
 
 ---
 
@@ -16,17 +16,20 @@ MediCare HMS deploys as two decoupled services behind an HTTPS reverse proxy (e.
 - **Backend (`/server`):** Node.js (`>= 20 LTS`) Express REST API running behind HTTPS termination with `TRUST_PROXY=true`.
 - **Database:** Managed MongoDB cluster (e.g., MongoDB Atlas with TLS, authentication, IP allowlisting, and automated backups).
 
-> **Important Cookie/Origin Requirement:** Deploy frontend and backend under the **same site** (e.g., `https://app.medicare.example.com` and `https://api.medicare.example.com` or `/api/v1` reverse-proxied on the same origin) so `HttpOnly; SameSite=Lax; Secure` cookies work reliably across all browsers.
+> **Important Cookie, Proxy & Storage Requirements:**
+> - Deploy frontend and backend under the **same site** (e.g., `/api/v1` reverse-proxied on the frontend origin) with `COOKIE_SAME_SITE=lax` (default). Only set `COOKIE_SAME_SITE=none` when cross-site HTTPS deployment is unavoidable.
+> - Set `TRUST_PROXY=true` **only** when running behind an actual trusted reverse proxy/load balancer.
+> - Mount a persistent volume at `FILE_STORAGE_DIR` (`./storage/private` default) so `StoredFile` lab attachments survive container restarts/redeploys.
 
 ---
 
 ## 2. Pre-Deployment Checklist (Go / No-Go Gate)
 
-- [ ] All planned MediCare HMS modules (1–12) and Gemini AI features are implemented and tested.
+- [x] All planned MediCare HMS modules (1–13, including Gemini AI Suite) are implemented and tested (`67/67` BE, `60/60` FE, `vite build`).
 - [ ] `npm audit --omit=dev` shows zero unmitigated critical/high vulnerabilities (including `zod` upgrade check).
-- [ ] Managed MongoDB cluster provisioned with TLS, strong DB credentials, and automated daily snapshots.
-- [ ] Production secrets generated securely (`JWT_SECRET >= 32` random chars, `GEMINI_API_KEY` restricted, `MONGO_URI` stored in host secret manager—never in Git).
-- [ ] HTTPS certificate active; `NODE_ENV=production`, `TRUST_PROXY=true`, and exact `CLIENT_URL` configured.
+- [x] Staging replica-set MongoDB connection & multi-document transaction rollback verified (`TX_ROLLED_BACK=true`, `COUNT_AFTER_ABORT=0`); ensure production cluster has TLS, strong credentials, and daily snapshots.
+- [ ] Production secrets generated securely (`JWT_SECRET >= 32` random chars, live `GEMINI_API_KEY` smoke-tested, `MONGO_URI` stored in host secret manager—never in Git).
+- [ ] HTTPS certificate active; `NODE_ENV=production`, `TRUST_PROXY` (matched to actual proxy topology), `COOKIE_SAME_SITE`, persistent `FILE_STORAGE_DIR` volume, and exact `CLIENT_URL` configured.
 - [ ] Explicit **Stakeholder Deployment Approval** obtained.
 
 ---

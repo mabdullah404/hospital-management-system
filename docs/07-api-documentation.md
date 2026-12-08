@@ -706,7 +706,7 @@
 
 ## 12. AI APIs (`/api/v1/ai` — Google Gemini Gateway)
 
-> **Security & Safety Rules:** All `/api/v1/ai/*` endpoints use server-side `GEMINI_API_KEY` + `GEMINI_MODEL` (default `gemini-2.5-flash`), enforce per-user rate limits (`20` req / `15` min; `200` in test -> `429`), apply an `18s` timeout with zero automatic retries (mapping missing key, timeout, upstream quota/429, or malformed model output to `503`), verify resource ownership before calling Gemini, strip direct PII (`name`, `MRN`, `phone`, `email`, `DOB`, `address`), record non-PHI `AUDIT_DOMAINS.AI` events, and return a mandatory disclaimer. Clinical AI outputs explicitly require doctor review.
+> **Security & Safety Rules:** All `/api/v1/ai/*` endpoints use server-side `GEMINI_API_KEY` + `GEMINI_MODEL` (default `gemini-3.5-flash-lite`), enforce per-user rate limits (`20` req / `15` min; `200` in test -> `429`), apply an `18s` timeout with zero automatic retries (mapping missing key, timeout, upstream quota/429, or malformed model output to `503`), verify resource ownership before calling Gemini, strip direct PII (`name`, `MRN`, `phone`, `email`, `DOB`, `address`), record non-PHI `AUDIT_DOMAINS.AI` events, and return a mandatory disclaimer. Clinical AI outputs explicitly require doctor review.
 
 ### 12.1 Medical Report Summarizer
 - **HTTP Method:** `POST`

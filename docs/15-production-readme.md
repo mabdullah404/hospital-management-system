@@ -2,8 +2,8 @@
 
 **Document ID:** `15-production-readme.md`  
 **Project Name:** MediCare HMS (AI-Powered Hospital Management System)  
-**Version:** 1.0 (Foundation + Module 1 Verified; Modules 2–12 Pending)  
-**Last Updated:** 2026-12-06  
+**Version:** 1.2 (Sprints 1–13 Complete; Live Gemini Smoke Test Pending Key)
+**Last Updated:** 2026-12-08
 
 ---
 
@@ -13,7 +13,7 @@
 - **Client (`/client`):** React.js + Vite (JSX), Tailwind CSS, shadcn/ui component patterns, React Router.
 - **Server (`/server`):** Node.js + Express.js REST API, MongoDB + Mongoose, `HttpOnly` JWT cookie auth, 6-role RBAC (`super_admin`, `doctor`, `receptionist`, `nurse`, `accountant`, `patient`), Zod validation, Helmet, CORS, and append-only `AuditLog`.
 
-> **Release Scope Notice:** Currently verified for **Authentication, RBAC Foundation, and Module 1 (User & Staff Management)**. Modules 2–12 and Google Gemini AI features are under sequential development; do not promote to live clinical production until all planned modules and QA gates pass.
+> **Release Scope Notice:** Modules **1–13** (including clinical workflows, Billing/Settings, Bed/Admissions, Reports/Recharts, and the Google Gemini AI Suite) are implemented and verified (`67/67` backend, `60/60` frontend, `vite build`, `TS_COUNT=0`, staging replica-set transaction rollback). Before live production cutover, configure a valid `GEMINI_API_KEY`, run one live AI smoke test, mount a persistent volume for `FILE_STORAGE_DIR`, and match `COOKIE_SAME_SITE` / `TRUST_PROXY` to your reverse proxy topology.
 
 ---
 
@@ -49,8 +49,8 @@ npm run build
 
 | Check | Directory | Command | Purpose |
 | :--- | :--- | :--- | :--- |
-| Backend Integration, Security & Perf Tests | `/server` | `npm test` | Runs `auth.test.js`, `users.test.js`, and `security-db-perf.test.js` (`15/15` passing). |
-| Frontend Component & Route Tests | `/client` | `npm test` | Runs Vitest + React Testing Library suite (`5/5` passing). |
+| Backend Integration, Security & AI Suites | `/server` | `npm test` | Runs all `15` suites (`67/67` passing). |
+| Frontend Component & Route Tests | `/client` | `npm test` | Runs Vitest + React Testing Library across `13` files (`60/60` passing). |
 | Frontend Production Build | `/client` | `npm run build` | Builds optimized static bundle in `client/dist/`. |
 | Dependency Security Audit | `/server`, `/client` | `npm audit --omit=dev` | Checks production dependency advisories. |
 

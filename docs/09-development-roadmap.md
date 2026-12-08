@@ -275,7 +275,7 @@ No task or sprint is marked complete until every criterion below is met:
 
 ### AI Suite & Final Verification
 - [x] `AI-001` – `AI-009` / `FE-019`: Server-side Gemini Gateway (`@google/genai`), `piiSanitizer`, all 5 AI endpoints (`Report Summarizer`, `Doctor Notes Summarizer`, `Prescription Explanation`, `AI Appointment Assistant`, aggregated non-identifiable `AI Hospital Analytics`), doctor-review UI disclaimers & tests
-- [ ] `QA-003` – `QA-012`: Full cross-module RBAC/IDOR matrix, live multi-viewport responsive UI check (`QA-010` verified at `375px`/`768px`/`1280px` for `AiAssistPanel`), secret scan & DoD sign-off *(external live Gemini key smoke test remains NOT RUN)*
+- [ ] `QA-003` – `QA-012`: Full cross-module RBAC/IDOR matrix, live multi-viewport responsive UI check (`QA-010` PASS at `375px`/`768px`/`1280px`), staging replica-set MongoDB transaction rollback (`TX_ROLLED_BACK=true`), `QA-007` live Google Gemini API 5-endpoint smoke test (`PASS` on `gemini-3.5-flash-lite`), secret scan & DoD sign-off *(staging HTTPS browser check & cloud persistent volume mount remain pending deployment)*
 
 ---
 

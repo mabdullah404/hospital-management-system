@@ -92,7 +92,7 @@ export const createPatientSchema = z
       .regex(/\d/, 'Portal password must contain at least one number')
       .optional(),
     // Permitted in schema shape so service can explicitly reject with 403 Forbidden if intake submits PHI
-    allergies: z.array(allergyItemSchema).optional(),
+    allergies: z.array(allergyItemSchema).max(50).optional(),
     chronicConditions: z.array(z.string().trim().min(1).max(120)).max(50).optional(),
   })
   .strict()
@@ -128,7 +128,7 @@ export const patchPatientSchema = z
     emergencyContact: emergencyContactSchema.optional(),
     assignedClinicianIds: z.array(objectIdSchema).max(20).optional(),
     isActive: z.boolean().optional(),
-    allergies: z.array(allergyItemSchema).optional(),
+    allergies: z.array(allergyItemSchema).max(50).optional(),
     chronicConditions: z.array(z.string().trim().min(1).max(120)).max(50).optional(),
   })
   .strict()

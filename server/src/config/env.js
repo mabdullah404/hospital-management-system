@@ -29,13 +29,18 @@ export function getEnv() {
   const jwtSecret = process.env.JWT_SECRET || '';
   const jwtExpiresIn = process.env.JWT_EXPIRES_IN || '8h';
   const cookieName = process.env.COOKIE_NAME || DEFAULT_COOKIE_NAME;
+  const cookieSameSite = (process.env.COOKIE_SAME_SITE || 'lax').trim().toLowerCase();
+  if (!['lax', 'strict', 'none'].includes(cookieSameSite)) {
+    throw new Error('Invalid COOKIE_SAME_SITE value (expected lax, strict, or none)');
+  }
+  const fileStorageDir = (process.env.FILE_STORAGE_DIR || '').trim();
   const rawClientUrl = process.env.CLIENT_URL || '';
   const clientUrl = rawClientUrl || 'http://localhost:5173';
   const facilityTimeZone = process.env.FACILITY_TIMEZONE || 'Asia/Dhaka';
   const rawGeminiApiKey = (process.env.GEMINI_API_KEY || '').trim();
   const isGeminiPlaceholder = !rawGeminiApiKey || PLACEHOLDER_GEMINI_KEYS.has(rawGeminiApiKey);
   const geminiApiKey = isGeminiPlaceholder ? '' : rawGeminiApiKey;
-  const geminiModel = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim() || 'gemini-2.5-flash';
+  const geminiModel = (process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim() || 'gemini-3.5-flash-lite';
   const allowedOrigins = clientUrl
     .split(',')
     .map((origin) => origin.trim().replace(/\/+$/, ''))
@@ -65,11 +70,13 @@ export function getEnv() {
     jwtSecret: jwtSecret || 'test-only-jwt-secret-key-minimum-32-chars!!',
     jwtExpiresIn,
     cookieName,
+    cookieSameSite,
+    fileStorageDir,
     clientUrl: allowedOrigins[0] || 'http://localhost:5173',
     allowedOrigins,
     facilityTimeZone,
     geminiApiKey,
     geminiModel,
-    trustProxy: process.env.TRUST_PROXY === 'true' || isProd,
+    trustProxy: process.env.TRUST_PROXY === 'true',
   });
 }
