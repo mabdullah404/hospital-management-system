@@ -13,7 +13,7 @@ the Vite client environment. Every `VITE_*` value is embedded in the public fron
 | `JWT_SECRET` | Yes | Random secret of at least 32 characters; never reuse the example placeholder. |
 | `JWT_EXPIRES_IN` | No | Session lifetime; default `8h`. |
 | `COOKIE_NAME` | No | HTTP-only auth cookie name; default `medicare_token`. |
-| `COOKIE_SAME_SITE` | Render: `none` | Default `lax` is for local development. Separate default `*.onrender.com` services are cross-site, so use `none` with HTTPS; production enables `Secure`. |
+| `COOKIE_SAME_SITE` | Render: `none` | Defaults to `lax` locally and `none` in production for separate frontend/API origins. Production cookies are `Secure`; set `lax` only when both services share a site. |
 | `CLIENT_URL` | Required in production | Exact frontend HTTPS origin allowed by credentialed CORS. Comma-separated origins are supported. |
 | `TRUST_PROXY` | Render: `true` | Enables one trusted proxy hop so Express can honor Render's forwarded HTTPS information. |
 | `GEMINI_API_KEY` | Required by current production config | Server-side AI key. It is not needed in the frontend and must not be exposed there. |

@@ -29,7 +29,9 @@ export function getEnv() {
   const jwtSecret = process.env.JWT_SECRET || '';
   const jwtExpiresIn = process.env.JWT_EXPIRES_IN || '8h';
   const cookieName = process.env.COOKIE_NAME || DEFAULT_COOKIE_NAME;
-  const cookieSameSite = (process.env.COOKIE_SAME_SITE || 'lax').trim().toLowerCase();
+  const cookieSameSite = (process.env.COOKIE_SAME_SITE || (isProd ? 'none' : 'lax'))
+    .trim()
+    .toLowerCase();
   if (!['lax', 'strict', 'none'].includes(cookieSameSite)) {
     throw new Error('Invalid COOKIE_SAME_SITE value (expected lax, strict, or none)');
   }

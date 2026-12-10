@@ -28,7 +28,8 @@ Set these variables in the backend service:
 | `PORT` | Render supplies this automatically; the server binds to `0.0.0.0` |
 
 The default Render host suffix is a public suffix, so separately named `*.onrender.com` frontend and
-API services are cross-site: use `COOKIE_SAME_SITE=none`. Production enables `Secure` cookies.
+API services are cross-site: production defaults to `COOKIE_SAME_SITE=none` when it is unset.
+Production enables `Secure` cookies.
 Credentialed CORS is restricted to `CLIENT_URL`; keep both services on HTTPS and use the exact
 frontend origin in that setting. A custom-domain setup under the same registrable domain may use
 `lax` after confirming browser site behavior. Do not put backend secrets in frontend variables.
