@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Edit2, Plus, RefreshCw, Search, Shield, UserCheck, UserX, Users } from 'lucide-react';
 import { userApi } from '@/services/userApi';
-import { ROLE_META, ROLE_OPTIONS, ROLES } from '@/utils/roles';
+import { ROLE_ASSIGNMENT_OPTIONS, ROLE_META, ROLE_OPTIONS, ROLES } from '@/utils/roles';
 import { AppShell } from '@/components/layout/AppShell';
 import { Alert, Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -20,12 +20,21 @@ const ROLE_BADGE_TONE = {
 };
 
 function formatDate(iso) {
-  if (!iso) return 'Never';
-  return new Date(iso).toLocaleDateString(undefined, {
+  if (!iso) return 'এখনো সাইন ইন করেননি';
+  return new Date(iso).toLocaleDateString('bn-BD', {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
   });
+}
+
+function getStaffError(error, fallback) {
+  if (error.status === 401) return 'আপনার সেশনের মেয়াদ শেষ হয়েছে। আবার সাইন ইন করুন।';
+  if (error.status === 403) return 'এই কাজটি করার অনুমতি নেই।';
+  if (error.status === 409) return 'এই তথ্যের সঙ্গে একটি অ্যাকাউন্ট আগে থেকেই রয়েছে।';
+  if (error.status === 429) return 'অনেকবার চেষ্টা করা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।';
+  if (error.status === 400) return 'তথ্যগুলো যাচাই করে আবার চেষ্টা করুন।';
+  return fallback;
 }
 
 export function StaffManagementPage() {
@@ -68,7 +77,7 @@ export function StaffManagementPage() {
       setUsers(res.data?.users || []);
       setMeta(res.meta || { page: 1, limit: 10, total: 0, totalPages: 1, activeCount: 0 });
     } catch (err) {
-      setPageError(err.message || 'Failed to load staff accounts.');
+      setPageError(getStaffError(err, 'কর্মী অ্যাকাউন্টের তালিকা আনা যায়নি। আবার চেষ্টা করুন।'));
     } finally {
       setLoading(false);
     }
@@ -125,10 +134,10 @@ export function StaffManagementPage() {
         ...(formState.phone.trim() ? { phone: formState.phone.trim() } : {}),
       });
       setCreateOpen(false);
-      setFeedback(`Created account for ${formState.fullName}.`);
+      setFeedback(`${formState.fullName}-এর অ্যাকাউন্ট তৈরি হয়েছে।`);
       await fetchUsers();
     } catch (err) {
-      setModalError(err.details?.[0]?.message || err.message);
+      setModalError(getStaffError(err, 'অ্যাকাউন্ট তৈরি করা যায়নি। আবার চেষ্টা করুন।'));
     } finally {
       setSubmitting(false);
     }
@@ -145,10 +154,10 @@ export function StaffManagementPage() {
         phone: formState.phone.trim() || null,
       });
       setEditTarget(null);
-      setFeedback(`Updated details for ${formState.fullName}.`);
+      setFeedback(`${formState.fullName}-এর তথ্য হালনাগাদ হয়েছে।`);
       await fetchUsers();
     } catch (err) {
-      setModalError(err.details?.[0]?.message || err.message);
+      setModalError(getStaffError(err, 'তথ্য হালনাগাদ করা যায়নি। আবার চেষ্টা করুন।'));
     } finally {
       setSubmitting(false);
     }
@@ -161,10 +170,10 @@ export function StaffManagementPage() {
     try {
       await userApi.changeUserRole(roleTarget.id, formState.role);
       setRoleTarget(null);
-      setFeedback(`Updated role for ${roleTarget.fullName} to ${ROLE_META[formState.role]?.label}.`);
+      setFeedback(`${roleTarget.fullName}-এর ভূমিকা ${ROLE_META[formState.role]?.label}-এ পরিবর্তন হয়েছে।`);
       await fetchUsers();
     } catch (err) {
-      setModalError(err.message);
+      setModalError(getStaffError(err, 'ভূমিকা পরিবর্তন করা যায়নি। আবার চেষ্টা করুন।'));
     } finally {
       setSubmitting(false);
     }
@@ -178,11 +187,11 @@ export function StaffManagementPage() {
       await userApi.changeUserStatus(statusTarget.id, nextIsActive);
       setStatusTarget(null);
       setFeedback(
-        `${statusTarget.fullName} has been ${nextIsActive ? 'activated' : 'deactivated'}.`
+        `${statusTarget.fullName}-এর অ্যাকাউন্ট ${nextIsActive ? 'সক্রিয়' : 'নিষ্ক্রিয়'} করা হয়েছে।`
       );
       await fetchUsers();
     } catch (err) {
-      setModalError(err.message);
+      setModalError(getStaffError(err, 'অ্যাকাউন্টের অবস্থা হালনাগাদ করা যায়নি। আবার চেষ্টা করুন।'));
     } finally {
       setSubmitting(false);
     }
@@ -197,11 +206,11 @@ export function StaffManagementPage() {
     try {
       await userApi.updateUserPermissions(targetUser.id, nextAllowed);
       setFeedback(
-        `${targetUser.fullName}: Lab Result Publishing ${nextAllowed ? 'granted' : 'revoked'}.`
+        `${targetUser.fullName}-এর পরীক্ষার ফল প্রকাশের অনুমতি ${nextAllowed ? 'দেওয়া' : 'প্রত্যাহার'} হয়েছে।`
       );
       await fetchUsers();
     } catch (err) {
-      setPageError(err.details?.[0]?.message || err.message || 'Failed to update permissions.');
+      setPageError(getStaffError(err, 'অনুমতি হালনাগাদ করা যায়নি। আবার চেষ্টা করুন।'));
     } finally {
       setSubmitting(false);
     }
@@ -213,15 +222,15 @@ export function StaffManagementPage() {
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <h1 className="font-display text-2xl font-semibold text-slate-900">
-              Staff &amp; Role Management
+              কর্মী ও ভূমিকা ব্যবস্থাপনা
             </h1>
             <p className="mt-1 text-sm text-slate-600">
-              Provision staff accounts, assign canonical roles, and manage active status.
+              কর্মী অ্যাকাউন্ট তৈরি করুন, নির্ধারিত ভূমিকা দিন এবং অ্যাকাউন্টের অবস্থা পরিচালনা করুন।
             </p>
           </div>
           <Button onClick={openCreateModal} className="shrink-0">
             <Plus className="h-4 w-4" />
-            Add Staff / User
+            কর্মী বা ব্যবহারকারী যোগ করুন
           </Button>
         </div>
 
@@ -231,7 +240,7 @@ export function StaffManagementPage() {
             <CardContent className="flex items-center justify-between p-5">
               <div>
                 <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                  Matching Accounts
+                  মিলে যাওয়া অ্যাকাউন্ট
                 </p>
                 <p className="mt-1 font-mono text-2xl font-bold text-slate-900">{meta.total}</p>
               </div>
@@ -245,7 +254,7 @@ export function StaffManagementPage() {
             <CardContent className="flex items-center justify-between p-5">
               <div>
                 <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                  Active Accounts
+                  সক্রিয় অ্যাকাউন্ট
                 </p>
                 <p className="mt-1 font-mono text-2xl font-bold text-emerald-700">
                   {meta.activeCount}
@@ -261,7 +270,7 @@ export function StaffManagementPage() {
             <CardContent className="flex items-center justify-between p-5">
               <div>
                 <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                  Inactive Accounts
+                  নিষ্ক্রিয় অ্যাকাউন্ট
                 </p>
                 <p className="mt-1 font-mono text-2xl font-bold text-slate-700">
                   {Math.max(0, meta.total - meta.activeCount)}
@@ -282,7 +291,7 @@ export function StaffManagementPage() {
               onClick={() => setFeedback('')}
               className="text-xs font-semibold underline"
             >
-              Dismiss
+              বন্ধ করুন
             </button>
           </Alert>
         )}
@@ -292,7 +301,7 @@ export function StaffManagementPage() {
             <span>{pageError}</span>
             <Button variant="outline" size="sm" onClick={fetchUsers}>
               <RefreshCw className="h-3.5 w-3.5" />
-              Retry
+              আবার চেষ্টা করুন
             </Button>
           </Alert>
         )}
@@ -300,9 +309,9 @@ export function StaffManagementPage() {
         {/* Filter Toolbar */}
         <Card>
           <CardHeader className="pb-4">
-            <CardTitle>User Directory</CardTitle>
+            <CardTitle>ব্যবহারকারীর তালিকা</CardTitle>
             <CardDescription>
-              Role changes and deactivations invalidate active session cookies immediately.
+              ভূমিকা পরিবর্তন বা অ্যাকাউন্ট নিষ্ক্রিয় করলে সংশ্লিষ্ট সক্রিয় সেশন সঙ্গে সঙ্গে বন্ধ হবে।
             </CardDescription>
           </CardHeader>
 
@@ -315,7 +324,8 @@ export function StaffManagementPage() {
                 <Search className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-slate-400" />
                 <Input
                   className="pl-9"
-                  placeholder="Search by name or email..."
+                  aria-label="নাম বা ইমেইল দিয়ে খুঁজুন"
+                  placeholder="নাম বা ইমেইল লিখুন…"
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
                 />
@@ -323,13 +333,13 @@ export function StaffManagementPage() {
 
               <div className="md:col-span-3">
                 <Select
-                  aria-label="Filter by role"
+                  aria-label="ভূমিকা অনুযায়ী বাছাই করুন"
                   value={filters.role}
                   onChange={(e) =>
                     setFilters((prev) => ({ ...prev, role: e.target.value, page: 1 }))
                   }
                 >
-                  <option value="">All Roles</option>
+                  <option value="">সব ভূমিকা</option>
                   {ROLE_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
                       {opt.label}
@@ -340,21 +350,21 @@ export function StaffManagementPage() {
 
               <div className="md:col-span-2">
                 <Select
-                  aria-label="Filter by status"
+                  aria-label="অবস্থা অনুযায়ী বাছাই করুন"
                   value={filters.isActive}
                   onChange={(e) =>
                     setFilters((prev) => ({ ...prev, isActive: e.target.value, page: 1 }))
                   }
                 >
-                  <option value="">All Status</option>
-                  <option value="true">Active</option>
-                  <option value="false">Inactive</option>
+                  <option value="">সব অবস্থা</option>
+                  <option value="true">সক্রিয়</option>
+                  <option value="false">নিষ্ক্রিয়</option>
                 </Select>
               </div>
 
               <div className="flex gap-2 md:col-span-2">
                 <Button type="submit" variant="outline" className="w-full">
-                  Search
+                  খুঁজুন
                 </Button>
               </div>
             </form>
@@ -370,7 +380,7 @@ export function StaffManagementPage() {
               </div>
             ) : users.length === 0 ? (
               <div className="rounded-lg border border-dashed border-slate-200 py-10 text-center text-sm text-slate-500">
-                No user accounts match the current filters.
+                এই বাছাইয়ের সঙ্গে মেলে এমন কোনো অ্যাকাউন্ট নেই।
               </div>
             ) : (
               <>
@@ -379,12 +389,12 @@ export function StaffManagementPage() {
                   <table className="w-full text-left text-sm">
                     <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
                       <tr>
-                        <th className="px-4 py-3 font-semibold">Name</th>
-                        <th className="px-4 py-3 font-semibold">Email</th>
-                        <th className="px-4 py-3 font-semibold">Role</th>
-                        <th className="px-4 py-3 font-semibold">Status</th>
-                        <th className="px-4 py-3 font-semibold">Last Login</th>
-                        <th className="px-4 py-3 text-right font-semibold">Actions</th>
+                        <th className="px-4 py-3 font-semibold">নাম</th>
+                        <th className="px-4 py-3 font-semibold">ইমেইল</th>
+                        <th className="px-4 py-3 font-semibold">ভূমিকা</th>
+                        <th className="px-4 py-3 font-semibold">অবস্থা</th>
+                        <th className="px-4 py-3 font-semibold">শেষ সাইন ইন</th>
+                        <th className="px-4 py-3 text-right font-semibold">কাজ</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200 bg-white">
@@ -405,15 +415,15 @@ export function StaffManagementPage() {
                                   tone={u.permissions?.canPublishLabResults ? 'emerald' : 'slate'}
                                 >
                                   {u.permissions?.canPublishLabResults
-                                    ? 'Lab Publish: On'
-                                    : 'Lab Publish: Off'}
+                                    ? 'পরীক্ষার ফল প্রকাশ: চালু'
+                                    : 'পরীক্ষার ফল প্রকাশ: বন্ধ'}
                                 </Badge>
                               )}
                             </div>
                           </td>
                           <td className="px-4 py-3">
                             <Badge tone={u.isActive ? 'emerald' : 'rose'}>
-                              {u.isActive ? 'Active' : 'Inactive'}
+                              {u.isActive ? 'সক্রিয়' : 'নিষ্ক্রিয়'}
                             </Badge>
                           </td>
                           <td className="px-4 py-3 text-xs text-slate-500">
@@ -427,16 +437,18 @@ export function StaffManagementPage() {
                                 onClick={() => openEditModal(u)}
                               >
                                 <Edit2 className="h-3.5 w-3.5" />
-                                Edit
+                                সম্পাদনা
                               </Button>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => openRoleModal(u)}
-                              >
-                                <Shield className="h-3.5 w-3.5" />
-                                Role
-                              </Button>
+                              {u.role !== ROLES.SUPER_ADMIN && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => openRoleModal(u)}
+                                >
+                                  <Shield className="h-3.5 w-3.5" />
+                                  ভূমিকা
+                                </Button>
+                              )}
                               {u.role === ROLES.NURSE && (
                                 <Button
                                   size="sm"
@@ -445,17 +457,19 @@ export function StaffManagementPage() {
                                   onClick={() => handleToggleLabPublish(u)}
                                 >
                                   {u.permissions?.canPublishLabResults
-                                    ? 'Revoke Lab Publish'
-                                    : 'Grant Lab Publish'}
+                                    ? 'ফল প্রকাশের অনুমতি প্রত্যাহার'
+                                    : 'ফল প্রকাশের অনুমতি দিন'}
                                 </Button>
                               )}
-                              <Button
-                                size="sm"
-                                variant={u.isActive ? 'outline' : 'default'}
-                                onClick={() => openStatusModal(u)}
-                              >
-                                {u.isActive ? 'Deactivate' : 'Activate'}
-                              </Button>
+                              {u.role !== ROLES.SUPER_ADMIN && (
+                                <Button
+                                  size="sm"
+                                  variant={u.isActive ? 'outline' : 'default'}
+                                  onClick={() => openStatusModal(u)}
+                                >
+                                  {u.isActive ? 'নিষ্ক্রিয় করুন' : 'সক্রিয় করুন'}
+                                </Button>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -477,29 +491,33 @@ export function StaffManagementPage() {
                           <p className="font-mono text-xs text-slate-600">{u.email}</p>
                         </div>
                         <Badge tone={u.isActive ? 'emerald' : 'rose'}>
-                          {u.isActive ? 'Active' : 'Inactive'}
+                          {u.isActive ? 'সক্রিয়' : 'নিষ্ক্রিয়'}
                         </Badge>
                       </div>
                       <div className="flex items-center justify-between text-xs text-slate-500">
                         <Badge tone={ROLE_BADGE_TONE[u.role] || 'slate'}>
                           {ROLE_META[u.role]?.label || u.role}
                         </Badge>
-                        <span>Last login: {formatDate(u.lastLoginAt)}</span>
+                        <span>শেষ সাইন ইন: {formatDate(u.lastLoginAt)}</span>
                       </div>
                       <div className="flex flex-wrap gap-2 pt-1">
                         <Button size="sm" variant="outline" onClick={() => openEditModal(u)}>
-                          Edit
+                          সম্পাদনা
                         </Button>
-                        <Button size="sm" variant="outline" onClick={() => openRoleModal(u)}>
-                          Change Role
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant={u.isActive ? 'outline' : 'default'}
-                          onClick={() => openStatusModal(u)}
-                        >
-                          {u.isActive ? 'Deactivate' : 'Activate'}
-                        </Button>
+                        {u.role !== ROLES.SUPER_ADMIN && (
+                          <>
+                            <Button size="sm" variant="outline" onClick={() => openRoleModal(u)}>
+                              ভূমিকা পরিবর্তন
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant={u.isActive ? 'outline' : 'default'}
+                              onClick={() => openStatusModal(u)}
+                            >
+                              {u.isActive ? 'নিষ্ক্রিয় করুন' : 'সক্রিয় করুন'}
+                            </Button>
+                          </>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -510,7 +528,7 @@ export function StaffManagementPage() {
             {/* Pagination */}
             <div className="flex items-center justify-between border-t border-slate-200 pt-4 text-sm text-slate-600">
               <span>
-                Page {meta.page} of {meta.totalPages} ({meta.total} total)
+                পৃষ্ঠা {meta.page} / {meta.totalPages} (মোট {meta.total})
               </span>
               <div className="flex gap-2">
                 <Button
@@ -519,7 +537,7 @@ export function StaffManagementPage() {
                   disabled={meta.page <= 1 || loading}
                   onClick={() => setFilters((prev) => ({ ...prev, page: prev.page - 1 }))}
                 >
-                  Previous
+                  আগের পৃষ্ঠা
                 </Button>
                 <Button
                   size="sm"
@@ -527,7 +545,7 @@ export function StaffManagementPage() {
                   disabled={meta.page >= meta.totalPages || loading}
                   onClick={() => setFilters((prev) => ({ ...prev, page: prev.page + 1 }))}
                 >
-                  Next
+                  পরের পৃষ্ঠা
                 </Button>
               </div>
             </div>
@@ -539,14 +557,14 @@ export function StaffManagementPage() {
       <Modal
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        title="Add Staff or User Account"
-        description="Assign a single canonical least-privilege role."
+        title="কর্মী বা ব্যবহারকারীর অ্যাকাউন্ট যোগ করুন"
+        description="প্রয়োজন অনুযায়ী নির্ধারিত একটি ভূমিকা বেছে নিন।"
       >
         <form onSubmit={handleCreateSubmit} className="space-y-4">
           {modalError && <Alert tone="rose">{modalError}</Alert>}
 
           <div className="space-y-1.5">
-            <Label htmlFor="create-name">Full Name</Label>
+            <Label htmlFor="create-name">পূর্ণ নাম</Label>
             <Input
               id="create-name"
               value={formState.fullName}
@@ -556,7 +574,7 @@ export function StaffManagementPage() {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="create-email">Email</Label>
+            <Label htmlFor="create-email">ইমেইল ঠিকানা</Label>
             <Input
               id="create-email"
               type="email"
@@ -568,13 +586,13 @@ export function StaffManagementPage() {
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="create-role">Role</Label>
+              <Label htmlFor="create-role">ভূমিকা</Label>
               <Select
                 id="create-role"
                 value={formState.role}
                 onChange={(e) => setFormState((p) => ({ ...p, role: e.target.value }))}
               >
-                {ROLE_OPTIONS.map((opt) => (
+                {ROLE_ASSIGNMENT_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
                     {opt.label}
                   </option>
@@ -583,7 +601,7 @@ export function StaffManagementPage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="create-phone">Phone (Optional)</Label>
+              <Label htmlFor="create-phone">ফোন নম্বর (ঐচ্ছিক)</Label>
               <Input
                 id="create-phone"
                 value={formState.phone}
@@ -593,11 +611,11 @@ export function StaffManagementPage() {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="create-password">Temporary Password</Label>
+            <Label htmlFor="create-password">প্রাথমিক পাসওয়ার্ড</Label>
             <Input
               id="create-password"
               type="password"
-              placeholder="Min 8 chars, letters & numbers"
+              placeholder="কমপক্ষে ৮ অক্ষর, ইংরেজি অক্ষর ও সংখ্যা"
               value={formState.password}
               onChange={(e) => setFormState((p) => ({ ...p, password: e.target.value }))}
               required
@@ -606,10 +624,10 @@ export function StaffManagementPage() {
 
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="outline" onClick={() => setCreateOpen(false)}>
-              Cancel
+              বাতিল
             </Button>
             <Button type="submit" disabled={submitting}>
-              {submitting ? 'Creating...' : 'Create Account'}
+              {submitting ? 'তৈরি হচ্ছে…' : 'অ্যাকাউন্ট তৈরি করুন'}
             </Button>
           </div>
         </form>
@@ -619,14 +637,14 @@ export function StaffManagementPage() {
       <Modal
         open={Boolean(editTarget)}
         onClose={() => setEditTarget(null)}
-        title="Edit Account Details"
-        description={editTarget ? `Updating ${editTarget.email}` : ''}
+        title="অ্যাকাউন্টের তথ্য সম্পাদনা"
+        description={editTarget ? `${editTarget.email}-এর তথ্য হালনাগাদ করুন` : ''}
       >
         <form onSubmit={handleEditSubmit} className="space-y-4">
           {modalError && <Alert tone="rose">{modalError}</Alert>}
 
           <div className="space-y-1.5">
-            <Label htmlFor="edit-name">Full Name</Label>
+            <Label htmlFor="edit-name">পূর্ণ নাম</Label>
             <Input
               id="edit-name"
               value={formState.fullName}
@@ -636,18 +654,19 @@ export function StaffManagementPage() {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="edit-email">Email</Label>
+            <Label htmlFor="edit-email">ইমেইল ঠিকানা</Label>
             <Input
               id="edit-email"
               type="email"
               value={formState.email}
               onChange={(e) => setFormState((p) => ({ ...p, email: e.target.value }))}
               required
+              disabled={editTarget?.role === ROLES.SUPER_ADMIN}
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="edit-phone">Phone</Label>
+            <Label htmlFor="edit-phone">ফোন নম্বর</Label>
             <Input
               id="edit-phone"
               value={formState.phone}
@@ -657,10 +676,10 @@ export function StaffManagementPage() {
 
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="outline" onClick={() => setEditTarget(null)}>
-              Cancel
+              বাতিল
             </Button>
             <Button type="submit" disabled={submitting}>
-              {submitting ? 'Saving...' : 'Save Changes'}
+              {submitting ? 'সংরক্ষণ হচ্ছে…' : 'পরিবর্তন সংরক্ষণ করুন'}
             </Button>
           </div>
         </form>
@@ -670,10 +689,10 @@ export function StaffManagementPage() {
       <Modal
         open={Boolean(roleTarget)}
         onClose={() => setRoleTarget(null)}
-        title="Change User Role"
+        title="ব্যবহারকারীর ভূমিকা পরিবর্তন"
         description={
           roleTarget
-            ? `Changing role for ${roleTarget.fullName} immediately invalidates their active session.`
+            ? `${roleTarget.fullName}-এর ভূমিকা পরিবর্তন করলে তাঁর সক্রিয় সেশন বন্ধ হবে।`
             : ''
         }
       >
@@ -681,13 +700,13 @@ export function StaffManagementPage() {
           {modalError && <Alert tone="rose">{modalError}</Alert>}
 
           <div className="space-y-1.5">
-            <Label htmlFor="change-role-select">New Role</Label>
+            <Label htmlFor="change-role-select">নতুন ভূমিকা</Label>
             <Select
               id="change-role-select"
               value={formState.role}
               onChange={(e) => setFormState((p) => ({ ...p, role: e.target.value }))}
             >
-              {ROLE_OPTIONS.map((opt) => (
+              {ROLE_ASSIGNMENT_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
                   {opt.label}
                 </option>
@@ -697,10 +716,10 @@ export function StaffManagementPage() {
 
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="outline" onClick={() => setRoleTarget(null)}>
-              Cancel
+              বাতিল
             </Button>
             <Button type="submit" disabled={submitting}>
-              {submitting ? 'Updating...' : 'Update Role'}
+              {submitting ? 'হালনাগাদ হচ্ছে…' : 'ভূমিকা হালনাগাদ করুন'}
             </Button>
           </div>
         </form>
@@ -710,11 +729,11 @@ export function StaffManagementPage() {
       <Modal
         open={Boolean(statusTarget)}
         onClose={() => setStatusTarget(null)}
-        title={statusTarget?.isActive ? 'Deactivate Account?' : 'Activate Account?'}
+        title={statusTarget?.isActive ? 'অ্যাকাউন্ট নিষ্ক্রিয় করবেন?' : 'অ্যাকাউন্ট সক্রিয় করবেন?'}
         description={
           statusTarget?.isActive
-            ? `Deactivating ${statusTarget?.fullName} will revoke all active session cookies immediately.`
-            : `Restore active login access for ${statusTarget?.fullName}.`
+            ? `${statusTarget?.fullName}-এর অ্যাকাউন্ট নিষ্ক্রিয় করলে সব সক্রিয় সেশন বন্ধ হবে।`
+            : `${statusTarget?.fullName}-এর সাইন ইন সুবিধা আবার চালু হবে।`
         }
       >
         <div className="space-y-4">
@@ -722,7 +741,7 @@ export function StaffManagementPage() {
 
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={() => setStatusTarget(null)}>
-              Cancel
+              বাতিল
             </Button>
             <Button
               variant={statusTarget?.isActive ? 'destructive' : 'default'}
@@ -730,10 +749,10 @@ export function StaffManagementPage() {
               disabled={submitting}
             >
               {submitting
-                ? 'Processing...'
+                ? 'প্রক্রিয়াধীন…'
                 : statusTarget?.isActive
-                  ? 'Confirm Deactivate'
-                  : 'Confirm Activate'}
+                  ? 'নিষ্ক্রিয় করা নিশ্চিত করুন'
+                  : 'সক্রিয় করা নিশ্চিত করুন'}
             </Button>
           </div>
         </div>

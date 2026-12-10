@@ -1,4 +1,6 @@
 import bcrypt from 'bcryptjs';
+import { createHash, randomBytes } from 'node:crypto';
+import { getEnv } from '../config/env.js';
 import { generateSequenceId } from '../models/Counter.js';
 import { Patient } from '../models/Patient.js';
 import { User } from '../models/User.js';
@@ -6,12 +8,14 @@ import {
   AuthenticationError,
   AuthorizationError,
   ConflictError,
+  ExternalServiceError,
   NotFoundError,
   ValidationError,
 } from '../errors/AppError.js';
 import { AUDIT_DOMAINS, AUDIT_OUTCOMES, ROLES } from '../utils/constants.js';
 import { signAuthToken } from '../utils/jwt.js';
 import { recordAuditEvent } from './audit.service.js';
+import { sendPasswordResetEmail } from './email.service.js';
 import { executeWithOptionalTransaction } from './patient.service.js';
 
 function getSaltRounds() {
@@ -217,6 +221,69 @@ export async function loginUser({ email, password }, ipAddress = null) {
 
   const token = signAuthToken(user);
   return { user: user.toSafeProfile(), token };
+}
+
+export async function requestPasswordReset({ email }, sendEmail = sendPasswordResetEmail) {
+  const env = getEnv();
+  if (!env.passwordResetEmailEnabled) {
+    throw new ExternalServiceError('স্বয়ংক্রিয় পাসওয়ার্ড পুনর্নির্ধারণ চালু নেই। সহায়তার জন্য প্রশাসকের সঙ্গে যোগাযোগ করুন।');
+  }
+
+  const normalizedEmail = email.trim().toLowerCase();
+  const user = await User.findOne({ email: normalizedEmail, isActive: true });
+  if (!user) {
+    return { requested: true };
+  }
+
+  const token = randomBytes(32).toString('base64url');
+  const tokenHash = createHash('sha256').update(token).digest('hex');
+  const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
+  user.passwordResetTokenHash = tokenHash;
+  user.passwordResetExpiresAt = expiresAt;
+  await user.save();
+
+  const resetUrl = new URL('/reset-password', env.clientUrl);
+  resetUrl.searchParams.set('token', token);
+  try {
+    await sendEmail({ to: normalizedEmail, resetUrl: resetUrl.toString() });
+  } catch {
+    user.passwordResetTokenHash = undefined;
+    user.passwordResetExpiresAt = undefined;
+    await user.save();
+    throw new ExternalServiceError('পাসওয়ার্ড পুনর্নির্ধারণের ইমেইল পাঠানো যায়নি। পরে আবার চেষ্টা করুন।');
+  }
+
+  return { requested: true };
+}
+
+export async function resetUserPassword({ token, newPassword }) {
+  const tokenHash = createHash('sha256').update(token).digest('hex');
+  const user = await User.findOne({
+    passwordResetTokenHash: tokenHash,
+    passwordResetExpiresAt: { $gt: new Date() },
+    isActive: true,
+  }).select('+passwordHash +passwordResetTokenHash +passwordResetExpiresAt');
+
+  if (!user) {
+    throw new AuthenticationError('পুনর্নির্ধারণ লিংকটি অকার্যকর বা মেয়াদোত্তীর্ণ।');
+  }
+
+  user.passwordHash = await bcrypt.hash(newPassword, getSaltRounds());
+  user.passwordResetTokenHash = undefined;
+  user.passwordResetExpiresAt = undefined;
+  user.tokenVersion += 1;
+  await user.save();
+
+  await recordAuditEvent({
+    actorId: user._id,
+    actorRole: user.role,
+    action: 'AUTH_PASSWORD_RESET',
+    domain: AUDIT_DOMAINS.AUTH,
+    resourceType: 'User',
+    resourceId: user._id,
+    outcome: AUDIT_OUTCOMES.SUCCESS,
+  });
+  return { reset: true };
 }
 
 /**

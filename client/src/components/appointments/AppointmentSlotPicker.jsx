@@ -44,7 +44,7 @@ export function AppointmentSlotPicker({
       setAvailability(res.data || null);
     } catch (err) {
       setAvailability(null);
-      setError(err.message || 'Failed to load doctor availability.');
+      setError(err.message || 'ডাক্তারের উপলভ্য সময় আনা যায়নি। আবার চেষ্টা করুন।');
     } finally {
       setLoading(false);
     }
@@ -60,7 +60,7 @@ export function AppointmentSlotPicker({
     <div className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
-          <Label htmlFor={`${idPrefix}-doctor`}>Doctor</Label>
+          <Label htmlFor={`${idPrefix}-doctor`}>ডাক্তার</Label>
           <Select
             id={`${idPrefix}-doctor`}
             disabled={doctorDisabled}
@@ -70,7 +70,7 @@ export function AppointmentSlotPicker({
               onDoctorChange(e.target.value);
             }}
           >
-            <option value="">Select active doctor...</option>
+            <option value="">ডাক্তার নির্বাচন করুন</option>
             {doctors.map((doc) => (
               <option key={doc.id} value={doc.id}>
                 {doc.fullName} — {doc.specialization}
@@ -81,7 +81,7 @@ export function AppointmentSlotPicker({
         </div>
 
         <div>
-          <Label htmlFor={`${idPrefix}-date`}>Appointment Date</Label>
+          <Label htmlFor={`${idPrefix}-date`}>অ্যাপয়েন্টমেন্টের তারিখ</Label>
           <Input
             id={`${idPrefix}-date`}
             type="date"
@@ -98,32 +98,30 @@ export function AppointmentSlotPicker({
       <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
         <div className="mb-2 flex items-center justify-between">
           <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-            <CalendarClock className="h-3.5 w-3.5 text-blue-600" />
-            Available Time Slots
+            <CalendarClock className="h-3.5 w-3.5 text-emerald-700" />
+            উপলভ্য সময়
             {availability?.timeZone ? ` (${availability.timeZone})` : ''}
           </span>
           {selectedDoctorProfileId && selectedDate && (
             <Button type="button" size="sm" variant="ghost" onClick={fetchSlots}>
               <RefreshCw className="h-3 w-3" />
-              Refresh
+              হালনাগাদ করুন
             </Button>
           )}
         </div>
 
         {!selectedDoctorProfileId || !selectedDate ? (
           <p className="text-xs text-slate-500">
-            Select a doctor and date to view available consultation slots.
+            সময় দেখতে ডাক্তার ও তারিখ নির্বাচন করুন।
           </p>
         ) : error ? (
           <Alert tone="rose" className="text-xs">
             {error}
           </Alert>
         ) : loading ? (
-          <p className="text-xs text-slate-500">Loading available slots...</p>
+          <p className="text-xs text-slate-500">সময় খোঁজা হচ্ছে…</p>
         ) : slots.length === 0 ? (
-          <p className="text-xs text-slate-500">
-            No open slots available for this doctor on {selectedDate}.
-          </p>
+          <p className="text-xs text-slate-500">এই দিনে কোনো সময় খালি নেই। অন্য তারিখ বেছে দেখুন।</p>
         ) : (
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {slots.map((slot) => {
@@ -135,8 +133,8 @@ export function AppointmentSlotPicker({
                   onClick={() => onSelectSlot(slot.start)}
                   className={`flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors ${
                     isSelected
-                      ? 'border-blue-600 bg-blue-600 text-white'
-                      : 'border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:bg-blue-50'
+                      ? 'border-emerald-700 bg-emerald-700 text-white'
+                      : 'border-slate-200 bg-white text-slate-700 hover:border-emerald-300 hover:bg-emerald-50'
                   }`}
                 >
                   <Clock className="h-3 w-3" />

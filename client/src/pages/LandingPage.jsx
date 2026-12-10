@@ -16,7 +16,7 @@ export function LandingPage() {
       <header className="border-t-4 border-t-emerald-700 border-b border-slate-200 bg-white">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
           <Link to="/" className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-600 text-white">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-700 text-white">
               <Activity className="h-5 w-5" />
             </div>
             <span className="font-display text-lg font-bold text-slate-900">{t('brand')}</span>
@@ -47,7 +47,7 @@ export function LandingPage() {
       <main>
         <section className="bg-gradient-to-b from-emerald-50/80 via-green-50/40 to-white py-16 sm:py-24">
           <div className="mx-auto max-w-5xl px-4 text-center sm:px-6 lg:px-8">
-            <Badge tone="blue" className="mb-4">
+            <Badge tone="emerald" className="mb-4">
               {t('landingBadge')}
             </Badge>
             <h1 className="font-display text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl">
@@ -82,7 +82,7 @@ export function LandingPage() {
           <div className="grid gap-6 md:grid-cols-3">
             <Card>
               <CardHeader>
-                <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+                <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
                   <Lock className="h-5 w-5" />
                 </div>
                 <CardTitle>{t('landingSecurityTitle')}</CardTitle>
@@ -94,7 +94,7 @@ export function LandingPage() {
 
             <Card>
               <CardHeader>
-                <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+                <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
                   <ShieldCheck className="h-5 w-5" />
                 </div>
                 <CardTitle>{t('landingRoleTitle')}</CardTitle>
@@ -106,7 +106,7 @@ export function LandingPage() {
 
             <Card>
               <CardHeader>
-                <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+                <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
                   <Stethoscope className="h-5 w-5" />
                 </div>
                 <CardTitle>{t('landingModularTitle')}</CardTitle>
@@ -114,9 +114,6 @@ export function LandingPage() {
                   {t('landingModular')}
                 </CardDescription>
               </CardHeader>
-              <CardContent className="text-xs text-slate-500">
-                Follows approved architecture in /docs.
-              </CardContent>
             </Card>
           </div>
         </section>

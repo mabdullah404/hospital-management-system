@@ -4,6 +4,7 @@ import { getEnv } from '../config/env.js';
 import { connectDB, disconnectDB } from '../config/db.js';
 import { User } from '../models/User.js';
 import { ROLES } from '../utils/constants.js';
+import { PRIMARY_SUPER_ADMIN_EMAIL } from '../utils/primarySuperAdmin.js';
 
 const DUPLICATE_KEY_ERROR = 11000;
 
@@ -25,10 +26,10 @@ export async function provisionPrimarySuperAdmin({ skipConnection = false } = {}
     throw new Error('Primary Super Admin provisioning is available only in production.');
   }
 
-  const email = (process.env.SUPER_ADMIN_EMAIL || '').trim().toLowerCase();
+  const email = (process.env.SUPER_ADMIN_EMAIL || PRIMARY_SUPER_ADMIN_EMAIL).trim().toLowerCase();
   const password = process.env.SUPER_ADMIN_PASSWORD || '';
-  if (!email) {
-    throw new Error('SUPER_ADMIN_EMAIL is required.');
+  if (email !== PRIMARY_SUPER_ADMIN_EMAIL) {
+    throw new Error('SUPER_ADMIN_EMAIL must match the configured primary Super Admin account.');
   }
   if (password.length < 8) {
     throw new Error('SUPER_ADMIN_PASSWORD is required and must be at least 8 characters.');
@@ -39,6 +40,16 @@ export async function provisionPrimarySuperAdmin({ skipConnection = false } = {}
   }
 
   try {
+    const additionalSuperAdmin = await User.findOne({
+      role: ROLES.SUPER_ADMIN,
+      email: { $ne: email },
+    })
+      .select('email')
+      .lean();
+    if (additionalSuperAdmin) {
+      throw new Error('Another Super Admin account exists; resolve it before provisioning the primary account.');
+    }
+
     const existing = await User.findOne({ email }).lean();
     if (existing) {
       assertExistingPrimaryAdmin(existing);

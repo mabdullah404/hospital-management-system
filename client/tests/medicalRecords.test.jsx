@@ -445,7 +445,7 @@ describe('Sprint 6 (Module 6): Medical Records Frontend QA', () => {
     });
 
     renderRoutes('/app/emr');
-    expect(await screen.findByText(/access denied/i)).toBeTruthy();
+    expect(await screen.findByText(/প্রবেশের অনুমতি নেই/i)).toBeTruthy();
 
     const docNav = getSidebarItemsForRole(ROLES.DOCTOR);
     expect(docNav.some((i) => i.label === 'চিকিৎসা নথি' && i.to === '/app/emr' && i.implemented)).toBe(true);
@@ -483,7 +483,7 @@ describe('Sprint 6 (Module 6): Medical Records Frontend QA', () => {
       });
 
       const { unmount } = renderRoutes('/app/emr');
-      expect(await screen.findByText(/access denied/i)).toBeTruthy();
+      expect(await screen.findByText(/প্রবেশের অনুমতি নেই/i)).toBeTruthy();
       unmount();
       cleanup();
     }
@@ -515,13 +515,17 @@ describe('Sprint 6 (Module 6): Medical Records Frontend QA', () => {
         </MemoryRouter>
       );
 
-      await screen.findByText(/authenticated session/i);
-      const module6Cards = screen.queryAllByText('Module 6: Medical Records');
-      if ([ROLES.DOCTOR, ROLES.NURSE, ROLES.PATIENT].includes(role)) {
-        expect(module6Cards).toHaveLength(1);
-      } else {
-        expect(module6Cards).toHaveLength(0);
-      }
+      await screen.findByText('আপনি নিরাপদে প্রবেশ করেছেন');
+      const roleModule =
+        role === ROLES.DOCTOR
+          ? 'চিকিৎসা নথি'
+          : role === ROLES.NURSE
+            ? 'ল্যাব নমুনা'
+            : role === ROLES.PATIENT
+              ? 'আমার স্বাস্থ্য নথি'
+              : null;
+      if (roleModule) expect(screen.getAllByText(roleModule).length).toBeGreaterThan(0);
+      else expect(screen.queryAllByText('চিকিৎসা নথি')).toHaveLength(0);
       unmount();
       cleanup();
     }

@@ -19,9 +19,15 @@ the Vite client environment. Every `VITE_*` value is embedded in the public fron
 | `GEMINI_API_KEY` | Required by current production config | Server-side AI key. It is not needed in the frontend and must not be exposed there. |
 | `GEMINI_MODEL` | No | Optional server-side model override. |
 | `FILE_STORAGE_DIR` | No | Local lab attachment storage path. Render Free storage is ephemeral and cannot persist these files. |
-| `SUPER_ADMIN_EMAIL` | Provisioning command only | Email for the explicitly provisioned primary account. Use a valid email address. |
-| `SUPER_ADMIN_PASSWORD` | Provisioning command / dev seed | Initial password; at least 8 characters. The provisioning command hashes it and never resets an existing account's password. |
+| `SUPER_ADMIN_EMAIL` | Provisioning command only | Must be `mabdullah539629@gmail.com`, the only permitted primary Super Admin. |
+| `SUPER_ADMIN_PASSWORD` | Provisioning/reset command / dev seed | Password chosen by the operator. Provisioning hashes it and never resets an existing account. The separate explicit reset command uses it to rotate the password. |
 | `SEED_DEFAULT_PASSWORD` | Development only | Password for synthetic non-admin demo accounts. Never use demo accounts in production. |
+| `SMTP_HOST` | Optional | SMTP host for user-requested password reset emails. |
+| `SMTP_PORT` | Optional | SMTP port; defaults to `587` when SMTP is configured. |
+| `SMTP_SECURE` | Optional | Set `true` for implicit TLS, otherwise SMTP STARTTLS is required. |
+| `SMTP_USER` | Optional | SMTP authentication username. |
+| `SMTP_PASSWORD` | Optional | SMTP authentication password; backend only. |
+| `SMTP_FROM` | Optional | Verified sender address for reset messages. |
 
 ### Primary Super Admin
 
@@ -29,8 +35,15 @@ The account is created only when an operator explicitly runs
 `npm run provision:super-admin` from `server/` with the validated production settings
 (`NODE_ENV`, `MONGO_URI`, `JWT_SECRET`, `CLIENT_URL`, and `GEMINI_API_KEY`) and the two provisioning
 variables available in the process environment. The command does not run at startup. Existing
-accounts are left unchanged; conflicting roles and inactive accounts are rejected. Do not include
-passwords in command arguments, logs, or source control.
+accounts are left unchanged; conflicting roles, inactive accounts, and additional Super Admin
+accounts are rejected. Use `npm run reset:super-admin-password` only when intentionally rotating
+the primary password. That command requires the account to already exist and revokes existing
+sessions. Do not include passwords in command arguments, logs, or source control.
+
+Self-service reset links require all SMTP values above. When SMTP is not configured, the forgot
+password endpoint returns a clear service-unavailable message without revealing whether an email
+belongs to an account. Reset tokens are random, stored only as hashes, expire after one hour, and can
+be used once. Configure and verify a mail provider before telling users email reset is available.
 
 ### Render Free notes
 

@@ -1,19 +1,27 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Activity } from 'lucide-react';
+import { ArrowRight, LockKeyhole } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
-import { getRoleHomePath } from '@/utils/roles';
+import { getRoleHomePath, ROLES } from '@/utils/roles';
+import { AuthPageLayout } from '@/components/auth/AuthPageLayout';
+import { PasswordField } from '@/components/auth/PasswordField';
 import { Alert } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
-import { useLanguage } from '@/context/LanguageContext';
+
+function getLoginError(error) {
+  if (error.status === 401) return 'ইমেইল অথবা পাসওয়ার্ড সঠিক নয়। আবার চেষ্টা করুন।';
+  if (error.status === 403) return 'আপনার অ্যাকাউন্টটি নিষ্ক্রিয়। সহায়তার জন্য প্রশাসকের সঙ্গে যোগাযোগ করুন।';
+  if (error.status === 429) return 'অনেকবার চেষ্টা করা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।';
+  if (!error.status) return 'সার্ভারের সঙ্গে যোগাযোগ করা যাচ্ছে না। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।';
+  return error.message || 'সাইন ইন করা যায়নি। আবার চেষ্টা করুন।';
+}
 
 export function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const { t } = useLanguage();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -26,76 +34,82 @@ export function LoginPage() {
     setSubmitting(true);
 
     try {
-      const user = await login({ email, password });
-      const redirectTo = location.state?.from || getRoleHomePath(user.role);
-      navigate(redirectTo, { replace: true });
+      const user = await login({ email: email.trim().toLowerCase(), password });
+      const returnToBooking =
+        user.role === ROLES.PATIENT && location.state?.doctorProfileId;
+      navigate(
+        returnToBooking
+          ? '/app/patient/appointments'
+          : location.state?.from || getRoleHomePath(user.role),
+        {
+            replace: true,
+            state: returnToBooking
+              ? { doctorProfileId: location.state.doctorProfileId }
+              : undefined,
+        }
+      );
     } catch (err) {
-      setError(err.message || 'Unable to sign in');
+      setError(getLoginError(err));
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4 py-12">
-      <Link to="/" className="mb-6 flex items-center gap-2.5">
-        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-600 text-white">
-          <Activity className="h-5 w-5" />
-        </div>
-        <span className="font-display text-xl font-bold text-slate-900">MediCare HMS</span>
-      </Link>
-
-      <Card className="w-full max-w-md">
-        <CardHeader>
-          <CardTitle>{t('loginTitle')}</CardTitle>
-          <CardDescription>
-            {t('loginDescription')}
-          </CardDescription>
+    <AuthPageLayout>
+      <Card className="border-emerald-100 shadow-xl shadow-emerald-950/5">
+        <CardHeader className="space-y-3">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-800">
+            <LockKeyhole className="h-6 w-6" />
+          </div>
+          <div>
+            <CardTitle className="text-2xl text-emerald-950">আপনার অ্যাকাউন্টে প্রবেশ করুন</CardTitle>
+            <CardDescription className="mt-2">
+              কর্মী বা রোগীর নিবন্ধিত ইমেইল ও পাসওয়ার্ড ব্যবহার করুন।
+            </CardDescription>
+          </div>
         </CardHeader>
-
         <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {error && <Alert tone="rose">{error}</Alert>}
-
+          <form onSubmit={handleSubmit} className="space-y-5">
+            {location.state?.notice && <Alert tone="amber" role="status">{location.state.notice}</Alert>}
+            {error && <Alert tone="rose" role="alert">{error}</Alert>}
             <div className="space-y-1.5">
-              <Label htmlFor="email">{t('email')}</Label>
+              <Label htmlFor="email">ইমেইল ঠিকানা</Label>
               <Input
                 id="email"
                 type="email"
-                autoComplete="email"
-                placeholder="name@medicare.local"
+                autoComplete="username"
+                placeholder="আপনার ইমেইল লিখুন"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(event) => setEmail(event.target.value)}
                 required
               />
             </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="password">{t('password')}</Label>
-              <Input
-                id="password"
-                type="password"
-                autoComplete="current-password"
-                placeholder="Enter your password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
+            <PasswordField
+              id="password"
+              label="পাসওয়ার্ড"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+            />
+            <div className="flex justify-end">
+              <Link to="/forgot-password" className="text-sm font-medium text-emerald-800 hover:underline">
+                পাসওয়ার্ড ভুলে গেছেন?
+              </Link>
             </div>
-
             <Button type="submit" className="w-full" disabled={submitting}>
-              {submitting ? t('signingIn') : t('signIn')}
+              {submitting ? 'প্রবেশ করা হচ্ছে…' : 'সাইন ইন'}
+              {!submitting && <ArrowRight className="h-4 w-4" />}
             </Button>
           </form>
 
-          <p className="mt-5 text-center text-sm text-slate-600">
-            {t('newPatient')}{' '}
-            <Link to="/register" className="font-medium text-blue-600 hover:underline">
-              {t('createPatient')}
+          <p className="mt-6 border-t border-slate-100 pt-5 text-center text-sm text-slate-600">
+            নতুন রোগী?{' '}
+            <Link to="/register" className="font-semibold text-emerald-800 hover:underline">
+              রোগী অ্যাকাউন্ট তৈরি করুন
             </Link>
           </p>
         </CardContent>
       </Card>
-    </div>
+    </AuthPageLayout>
   );
 }

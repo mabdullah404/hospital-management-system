@@ -891,7 +891,7 @@ export function AppointmentsPage() {
             >
               Keep Appointment
             </Button>
-            <Button type="submit" variant="danger" disabled={submitting}>
+            <Button type="submit" variant="destructive" disabled={submitting}>
               {submitting ? 'Cancelling...' : 'Confirm Cancel'}
             </Button>
           </div>

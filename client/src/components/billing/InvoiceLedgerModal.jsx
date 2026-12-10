@@ -251,7 +251,7 @@ export function InvoiceLedgerModal({
               {isAccountant &&
                 ['Draft', 'Issued_Unpaid'].includes(invoice.status) &&
                 invoice.amountPaidMinor === 0 && (
-                  <Button size="sm" variant="danger" onClick={() => setActiveAction('void')}>
+                  <Button size="sm" variant="destructive" onClick={() => setActiveAction('void')}>
                     Void Invoice
                   </Button>
                 )}
@@ -327,7 +327,7 @@ export function InvoiceLedgerModal({
                   <Button type="button" size="sm" variant="secondary" onClick={() => setActiveAction('')}>
                     Cancel
                   </Button>
-                  <Button type="submit" size="sm" variant="danger" disabled={submitting}>
+                  <Button type="submit" size="sm" variant="destructive" disabled={submitting}>
                     {submitting ? 'Voiding...' : 'Confirm Void'}
                   </Button>
                 </div>

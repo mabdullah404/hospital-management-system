@@ -12,7 +12,7 @@ const translations = {
     dashboard: 'Dashboard',
     profile: 'My Profile',
     openWorkspace: 'Open Workspace',
-    activeSession: 'Secure cookie session active',
+    activeSession: 'Your account session is active.',
     planned: 'Planned',
     closeNavigation: 'Close navigation',
     openNavigation: 'Open navigation',
@@ -24,7 +24,7 @@ const translations = {
     newPatient: 'New patient?',
     registerDescription: 'Create your patient portal account.',
     registerTitle: 'Patient Portal Registration',
-    registerInfo: 'Creates a Patient role account protected by HTTP-only JWT cookies.',
+    registerInfo: 'Register to view your health information and manage appointments.',
     fullName: 'Full Name',
     phone: 'Phone Number (Optional)',
     passwordRule: 'Password (min 8 chars, letters & numbers)',
@@ -35,7 +35,7 @@ const translations = {
     landingTitle: 'Smart, Secure Hospital Operations & Patient Care',
     landingDescription: 'Unified appointments, clinical records, billing and hospital operations—designed for Bangladesh and accessible in Bangla or English.',
     landingSecurityTitle: 'Secure Access',
-    landingSecurity: 'HTTP-only JWT sessions and verified role-based permissions protect every workflow.',
+    landingSecurity: 'Your information is handled carefully, and access is limited to the right people.',
     landingRoleTitle: 'Built for Every Role',
     landingRole: 'Dedicated workspaces for administrators, doctors, nurses, receptionists, accountants and patients.',
     landingModularTitle: 'Connected Hospital Operations',
@@ -58,7 +58,7 @@ const translations = {
     dashboard: 'ড্যাশবোর্ড',
     profile: 'আমার প্রোফাইল',
     openWorkspace: 'ওয়ার্কস্পেস খুলুন',
-    activeSession: 'নিরাপদ কুকি সেশন সক্রিয়',
+    activeSession: 'আপনি নিরাপদে প্রবেশ করেছেন',
     planned: 'পরিকল্পিত',
     closeNavigation: 'মেনু বন্ধ করুন',
     openNavigation: 'মেনু খুলুন',
@@ -70,7 +70,7 @@ const translations = {
     newPatient: 'নতুন রোগী?',
     registerDescription: 'আপনার রোগী পোর্টাল অ্যাকাউন্ট তৈরি করুন।',
     registerTitle: 'রোগী পোর্টাল নিবন্ধন',
-    registerInfo: 'HTTP-only JWT কুকি দ্বারা সুরক্ষিত রোগী অ্যাকাউন্ট তৈরি করা হবে।',
+    registerInfo: 'নিবন্ধন করে নিজের স্বাস্থ্যতথ্য দেখুন এবং অ্যাপয়েন্টমেন্ট পরিচালনা করুন।',
     fullName: 'পূর্ণ নাম',
     phone: 'ফোন নম্বর (ঐচ্ছিক)',
     passwordRule: 'পাসওয়ার্ড (কমপক্ষে ৮ অক্ষর, ইংরেজি ও সংখ্যা)',
@@ -81,7 +81,7 @@ const translations = {
     landingTitle: 'প্রতিটি ব্যবহারকারীর জন্য স্মার্ট ও নিরাপদ হাসপাতাল সেবা',
     landingDescription: 'বাংলা বা ইংরেজিতে অ্যাপয়েন্টমেন্ট, রোগী তথ্য, চিকিৎসা নথি, বিলিং এবং হাসপাতাল পরিচালনার সমন্বিত ব্যবস্থাপনা।',
     landingSecurityTitle: 'নিরাপদ প্রবেশ',
-    landingSecurity: 'HTTP-only JWT সেশন এবং ভূমিকাভিত্তিক অনুমোদন প্রতিটি কার্যক্রম সুরক্ষিত রাখে।',
+    landingSecurity: 'আপনার তথ্য যত্নসহকারে সংরক্ষণ করা হয় এবং অনুমোদিত ব্যক্তিরাই তা দেখতে পারেন।',
     landingRoleTitle: 'সব ধরনের ব্যবহারকারীর জন্য',
     landingRole: 'প্রশাসক, ডাক্তার, নার্স, রিসেপশনিস্ট, হিসাবরক্ষক ও রোগীদের জন্য পৃথক ওয়ার্কস্পেস।',
     landingModularTitle: 'সংযুক্ত হাসপাতাল পরিচালনা',
@@ -95,7 +95,7 @@ const translations = {
   },
 };
 
-const fallbackLanguage = 'en';
+const fallbackLanguage = 'bn';
 const fallbackContext = {
   language: fallbackLanguage,
   setLanguage: () => {},
@@ -117,7 +117,7 @@ export function LanguageProvider({ children }) {
   const value = useMemo(() => ({
     language,
     setLanguage,
-    t: (key) => translations[language]?.[key] ?? translations.en[key] ?? key,
+    t: (key) => translations[language]?.[key] ?? key,
   }), [language]);
 
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;

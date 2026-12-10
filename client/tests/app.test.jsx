@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from '@/context/AuthContext';
 import { ProtectedRoute } from '@/routes/ProtectedRoute';
@@ -7,6 +7,7 @@ import { RoleRoute } from '@/routes/RoleRoute';
 import { ROLES } from '@/utils/roles';
 import { LandingPage } from '@/pages/LandingPage';
 import { LoginPage } from '@/pages/LoginPage';
+import { RegisterPage } from '@/pages/RegisterPage';
 import { StaffManagementPage } from '@/pages/admin/StaffManagementPage';
 import { UnauthorizedPage } from '@/pages/UnauthorizedPage';
 
@@ -35,7 +36,7 @@ describe('MediCare HMS Frontend Auth, RBAC Routing & Responsive UI', () => {
     vi.restoreAllMocks();
   });
 
-  it('renders public LandingPage with clean blue-and-white CTA navigation', async () => {
+  it('renders the Bengali healthcare LandingPage with clear patient and staff actions', async () => {
     mockFetchSequence([
       { match: '/auth/me', status: 401, body: { success: false, error: { message: 'Unauthenticated' } } },
     ]);
@@ -48,11 +49,11 @@ describe('MediCare HMS Frontend Auth, RBAC Routing & Responsive UI', () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByText(/Smart, Secure Hospital Operations/i)).toBeInTheDocument();
+    expect(screen.getByText(/প্রতিটি ব্যবহারকারীর জন্য স্মার্ট ও নিরাপদ হাসপাতাল সেবা/i)).toBeInTheDocument();
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /Staff & Patient Sign In/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /কর্মকর্তা ও রোগী সাইন ইন/i })).toBeInTheDocument();
     });
-    expect(screen.getByRole('button', { name: /Create Patient Account/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /রোগী অ্যাকাউন্ট তৈরি করুন/i })).toBeInTheDocument();
   });
 
   it('redirects unauthenticated users from protected routes to /login', async () => {
@@ -74,7 +75,7 @@ describe('MediCare HMS Frontend Auth, RBAC Routing & Responsive UI', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/Sign in to MediCare HMS/i)).toBeInTheDocument();
+      expect(screen.getByText(/আপনার অ্যাকাউন্টে প্রবেশ করুন/i)).toBeInTheDocument();
     });
   });
 
@@ -113,7 +114,7 @@ describe('MediCare HMS Frontend Auth, RBAC Routing & Responsive UI', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/403 — Access Denied/i)).toBeInTheDocument();
+      expect(screen.getByText(/প্রবেশের অনুমতি নেই/i)).toBeInTheDocument();
     });
   });
 
@@ -131,13 +132,45 @@ describe('MediCare HMS Frontend Auth, RBAC Routing & Responsive UI', () => {
       </MemoryRouter>
     );
 
-    fireEvent.change(screen.getByLabelText(/Email address/i), { target: { value: 'doctor@medicare.local' } });
-    fireEvent.change(screen.getByLabelText(/Password/i), { target: { value: 'WrongPass1' } });
-    fireEvent.click(screen.getByRole('button', { name: /Sign In/i }));
+    fireEvent.change(screen.getByLabelText(/ইমেইল ঠিকানা/i), { target: { value: 'doctor@medicare.local' } });
+    const passwordInput = screen.getByLabelText(/^পাসওয়ার্ড$/i);
+    fireEvent.click(screen.getByRole('button', { name: 'পাসওয়ার্ড দেখান' }));
+    expect(passwordInput).toHaveAttribute('type', 'text');
+    fireEvent.change(passwordInput, { target: { value: 'WrongPass1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'পাসওয়ার্ড লুকান' }));
+    expect(passwordInput).toHaveAttribute('type', 'password');
+    fireEvent.click(screen.getByRole('button', { name: /সাইন ইন/i }));
 
     await waitFor(() => {
-      expect(screen.getByRole('alert')).toHaveTextContent('Invalid email or password');
+      expect(screen.getByRole('alert')).toHaveTextContent('ইমেইল অথবা পাসওয়ার্ড সঠিক নয়');
     });
+  });
+
+  it('blocks patient registration when the password confirmation does not match', async () => {
+    mockFetchSequence([
+      { match: '/auth/me', status: 401, body: { success: false, error: { message: 'Unauthenticated' } } },
+    ]);
+
+    render(
+      <MemoryRouter initialEntries={['/register']}>
+        <AuthProvider>
+          <RegisterPage />
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    fireEvent.change(screen.getByLabelText('পূর্ণ নাম'), { target: { value: 'Nadia Islam' } });
+    fireEvent.change(screen.getByLabelText('ইমেইল ঠিকানা'), {
+      target: { value: 'nadia@example.test' },
+    });
+    fireEvent.change(screen.getByLabelText('পাসওয়ার্ড'), { target: { value: 'StrongPass9' } });
+    fireEvent.change(screen.getByLabelText('পাসওয়ার্ড আবার লিখুন'), {
+      target: { value: 'DifferentPass9' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /নিবন্ধন সম্পন্ন করুন/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('দুটি পাসওয়ার্ড মিলছে না');
+    expect(globalThis.fetch.mock.calls.some(([url]) => String(url).includes('/auth/register'))).toBe(false);
   });
 
   it('renders StaffManagementPage, mobile card layout, modal Escape close, and error retry state', async () => {
@@ -192,8 +225,11 @@ describe('MediCare HMS Frontend Auth, RBAC Routing & Responsive UI', () => {
     });
 
     // Open Add Staff modal and verify Escape key closes it cleanly
-    fireEvent.click(screen.getByRole('button', { name: /Add Staff \/ User/i }));
+    fireEvent.click(screen.getByRole('button', { name: /কর্মী বা ব্যবহারকারী যোগ করুন/i }));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(
+      within(screen.getByLabelText('ভূমিকা')).queryByRole('option', { name: 'সুপার অ্যাডমিন' })
+    ).toBeNull();
 
     fireEvent.keyDown(window, { key: 'Escape' });
     await waitFor(() => {

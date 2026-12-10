@@ -4,10 +4,11 @@ import { getEnv } from '../config/env.js';
 import { connectDB, disconnectDB } from '../config/db.js';
 import { User } from '../models/User.js';
 import { ROLES } from '../utils/constants.js';
+import { PRIMARY_SUPER_ADMIN_EMAIL } from '../utils/primarySuperAdmin.js';
 
 const PRIMARY_SUPER_ADMIN = {
   fullName: 'M. Abdullah',
-  email: 'mabdullah539629@gmail.com',
+  email: PRIMARY_SUPER_ADMIN_EMAIL,
   role: ROLES.SUPER_ADMIN,
 };
 
@@ -84,6 +85,20 @@ export async function seedDevUsers({ skipConnection = false } = {}) {
       },
       { $set: { isActive: false }, $inc: { tokenVersion: 1 } }
     );
+
+    const additionalActiveSuperAdmin = await User.findOne({
+      role: ROLES.SUPER_ADMIN,
+      isActive: true,
+      email: {
+        $ne: PRIMARY_SUPER_ADMIN.email,
+        $nin: LEGACY_DEMO_ADMIN_EMAILS,
+      },
+    })
+      .select('email')
+      .lean();
+    if (additionalActiveSuperAdmin) {
+      throw new Error('Another active Super Admin exists; resolve it before running the development seed.');
+    }
 
     const demoPasswordHash = await bcrypt.hash(demoPassword, 12);
     for (const entry of DEV_USERS) {

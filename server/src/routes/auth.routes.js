@@ -1,10 +1,12 @@
 import { Router } from 'express';
 import {
   changePassword,
+  forgotPassword,
   getMe,
   login,
   logout,
   register,
+  resetPassword,
 } from '../controllers/auth.controller.js';
 import { requireAuth } from '../middlewares/auth.js';
 import { createAuthRateLimiter } from '../middlewares/rateLimiter.js';
@@ -12,8 +14,10 @@ import { validateRequest } from '../middlewares/validate.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import {
   changePasswordSchema,
+  forgotPasswordSchema,
   loginSchema,
   registerSchema,
+  resetPasswordSchema,
 } from '../validators/auth.validator.js';
 
 export function createAuthRouter() {
@@ -32,6 +36,20 @@ export function createAuthRouter() {
     authLimiter,
     validateRequest({ body: loginSchema }),
     asyncHandler(login)
+  );
+
+  router.post(
+    '/forgot-password',
+    authLimiter,
+    validateRequest({ body: forgotPasswordSchema }),
+    asyncHandler(forgotPassword)
+  );
+
+  router.post(
+    '/reset-password',
+    authLimiter,
+    validateRequest({ body: resetPasswordSchema }),
+    asyncHandler(resetPassword)
   );
 
   router.post('/logout', asyncHandler(logout));

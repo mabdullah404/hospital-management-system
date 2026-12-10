@@ -41,6 +41,25 @@ export function getEnv() {
   const isGeminiPlaceholder = !rawGeminiApiKey || PLACEHOLDER_GEMINI_KEYS.has(rawGeminiApiKey);
   const geminiApiKey = isGeminiPlaceholder ? '' : rawGeminiApiKey;
   const geminiModel = (process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim() || 'gemini-3.5-flash-lite';
+  const smtpHost = (process.env.SMTP_HOST || '').trim();
+  const smtpPort = Number(process.env.SMTP_PORT || 587);
+  const smtpUser = (process.env.SMTP_USER || '').trim();
+  const smtpPassword = process.env.SMTP_PASSWORD || '';
+  const smtpFrom = (process.env.SMTP_FROM || '').trim();
+  const rawSmtpSecure = (process.env.SMTP_SECURE || 'false').trim().toLowerCase();
+  const smtpSecure = rawSmtpSecure === 'true';
+  const smtpConfigured = [smtpHost, smtpUser, smtpPassword, smtpFrom].every(Boolean);
+  const smtpPartiallyConfigured =
+    [smtpHost, smtpUser, smtpPassword, smtpFrom].some(Boolean) && !smtpConfigured;
+  if (!['true', 'false'].includes(rawSmtpSecure)) {
+    throw new Error('Invalid SMTP_SECURE value (expected true or false)');
+  }
+  if (
+    smtpPartiallyConfigured ||
+    (smtpConfigured && (!Number.isInteger(smtpPort) || smtpPort < 1 || smtpPort > 65535))
+  ) {
+    throw new Error('Password reset email requires a complete, valid SMTP configuration.');
+  }
   const allowedOrigins = clientUrl
     .split(',')
     .map((origin) => origin.trim().replace(/\/+$/, ''))
@@ -77,6 +96,10 @@ export function getEnv() {
     facilityTimeZone,
     geminiApiKey,
     geminiModel,
+    passwordResetEmailEnabled: smtpConfigured,
+    smtp: smtpConfigured
+      ? { host: smtpHost, port: smtpPort, user: smtpUser, password: smtpPassword, from: smtpFrom, secure: smtpSecure }
+      : null,
     trustProxy: process.env.TRUST_PROXY === 'true',
   });
 }

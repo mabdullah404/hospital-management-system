@@ -265,7 +265,7 @@ describe('Sprint 12 (Stage 07 Frontend QA): Reports, Recharts & Audit Logs', () 
     ]) {
       currentUser = { id: 'x', fullName: 'Test', role };
       const { unmount: u } = renderRoutes(path);
-      await waitFor(() => expect(screen.getByText(/403 — access denied/i)).toBeTruthy());
+      await waitFor(() => expect(screen.getByText(/প্রবেশের অনুমতি নেই/i)).toBeTruthy());
       u();
     }
   });

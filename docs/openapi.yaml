@@ -157,24 +157,71 @@ paths:
           application/json:
             schema:
               type: object
-              required: [fullName, email, password, phone, dateOfBirth, gender]
+              required: [fullName, email, password]
               properties:
                 fullName: { type: string }
                 email: { type: string, format: email }
-                password: { type: string, minLength: 8 }
-                phone: { type: string }
-                dateOfBirth: { type: string, format: date }
-                gender: { type: string, enum: [male, female, other, prefer_not_to_say] }
+                password:
+                  type: string
+                  minLength: 8
+                  maxLength: 128
+                  description: Must include at least one letter and one number.
+                phone: { type: string, maxLength: 30 }
       responses:
         '201': { description: Patient account created, content: { application/json: { schema: { $ref: '#/components/schemas/StandardSuccess' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '409': { $ref: '#/components/responses/Conflict' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
 
+  /auth/forgot-password:
+    post:
+      tags: [Authentication]
+      summary: Request a one-time password reset email
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+      responses:
+        '202':
+          description: Generic response that does not disclose whether the account exists
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StandardSuccess' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '503': { description: SMTP is not configured or email delivery failed, content: { application/json: { schema: { $ref: '#/components/schemas/StandardError' } } } }
+
+  /auth/reset-password:
+    post:
+      tags: [Authentication]
+      summary: Reset a password using a single-use emailed token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, newPassword]
+              properties:
+                token: { type: string, minLength: 20 }
+                newPassword: { type: string, minLength: 8, maxLength: 128 }
+      responses:
+        '200': { description: Password updated and active sessions revoked, content: { application/json: { schema: { $ref: '#/components/schemas/StandardSuccess' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
   /auth/logout:
     post:
       tags: [Authentication]
-      summary: Clear HttpOnly JWT cookie
+      summary: Revoke the current account sessions and clear its HttpOnly JWT cookie
       responses:
         '200': { description: Logged out, content: { application/json: { schema: { $ref: '#/components/schemas/StandardSuccess' } } } }
 

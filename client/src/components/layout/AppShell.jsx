@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { Activity, Bell, LogOut, Menu, Search, ShieldCheck, X } from 'lucide-react';
+import { Activity, CircleHelp, LogOut, Menu, ShieldCheck, X } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { getSidebarItemsForRole, ROLE_META } from '@/utils/roles';
 import { Badge } from '@/components/ui/badge';
@@ -27,8 +27,15 @@ export function AppShell({ children }) {
   const navItems = getSidebarItemsForRole(user?.role);
 
   async function handleLogout() {
-    await logout();
-    navigate('/login');
+    try {
+      await logout();
+      navigate('/login', { replace: true });
+    } catch {
+      navigate('/login', {
+        replace: true,
+        state: { notice: 'আপনি এই ডিভাইস থেকে বের হয়েছেন, তবে সার্ভারের সেশন যাচাই করা যায়নি।' },
+      });
+    }
   }
 
   const sidebarContent = (
@@ -121,19 +128,19 @@ export function AppShell({ children }) {
               <Menu className="h-5 w-5" />
             </button>
             <div className="hidden items-center gap-2 text-xs text-slate-500 sm:flex">
-              <ShieldCheck className="h-4 w-4 text-blue-600" />
-              <span>{t('activeSession')}</span>
+              <ShieldCheck className="h-4 w-4 text-emerald-700" />
+              <span>আপনি নিরাপদে প্রবেশ করেছেন</span>
             </div>
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
-            <button type="button" className="hidden h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 sm:inline-flex" aria-label="খোঁজ করুন">
-              <Search className="h-4 w-4" />
-            </button>
-            <button type="button" className="relative h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 sm:inline-flex" aria-label="বিজ্ঞপ্তি">
-              <Bell className="h-4 w-4" />
-              <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-rose-500" />
-            </button>
+            <Link
+              to="/app/help"
+              className="inline-flex h-9 items-center gap-2 rounded-lg border border-emerald-100 px-3 text-sm text-emerald-800 hover:bg-emerald-50"
+            >
+              <CircleHelp className="h-4 w-4" />
+              <span className="hidden sm:inline">সহায়তা</span>
+            </Link>
             <Badge tone="emerald">{roleLabel}</Badge>
             <Link
               to="/app/profile"

@@ -1,533 +1,145 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { ArrowRight, BookOpen, CalendarDays, ClipboardList, CreditCard, FlaskConical, Pill, Stethoscope, UsersRound } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { BarChart3, BedDouble, FlaskConical, Pill, Receipt, ShieldCheck, Sparkles, UserCheck, Users } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
-import { authApi } from '@/services/authApi';
-import { ROLE_META, ROLES } from '@/utils/roles';
+import { ROLES, ROLE_META } from '@/utils/roles';
 import { AppShell } from '@/components/layout/AppShell';
-import { Alert, Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { useLanguage } from '@/context/LanguageContext';
+
+const DASHBOARD_CONTENT = {
+  [ROLES.SUPER_ADMIN]: {
+    intro: 'কর্মী, বিভাগ, ডাক্তার এবং হাসপাতালের প্রশাসনিক কার্যক্রম পরিচালনা করুন।',
+    modules: [
+      { title: 'কর্মী ও ভূমিকা', description: 'কর্মীদের অ্যাকাউন্ট, ভূমিকা ও সক্রিয় অবস্থা পরিচালনা করুন।', to: '/app/admin/users', icon: UsersRound, action: 'কর্মী তালিকা খুলুন' },
+      { title: 'ডাক্তার ও বিভাগ', description: 'ডাক্তারের প্রোফাইল, বিভাগ এবং কাজের সময়সূচি সাজান।', to: '/app/admin/doctors', icon: Stethoscope, action: 'ডাক্তার পরিচালনা করুন' },
+      { title: 'রোগী ও অ্যাপয়েন্টমেন্ট', description: 'রোগীর তথ্য এবং হাসপাতালের অ্যাপয়েন্টমেন্ট দেখুন।', to: '/app/appointments', icon: CalendarDays, action: 'অ্যাপয়েন্টমেন্ট দেখুন' },
+    ],
+  },
+  [ROLES.DOCTOR]: {
+    intro: 'রোগীর পরামর্শ, চিকিৎসা নথি, প্রেসক্রিপশন ও পরীক্ষার কাজ এক জায়গা থেকে করুন।',
+    modules: [
+      { title: 'আজকের অ্যাপয়েন্টমেন্ট', description: 'রোগীর সাক্ষাৎ, পরামর্শের অবস্থা ও চিকিৎসার ধারাবাহিকতা দেখুন।', to: '/app/appointments', icon: CalendarDays, action: 'অ্যাপয়েন্টমেন্ট খুলুন' },
+      { title: 'চিকিৎসা নথি', description: 'রোগীর নথি পর্যালোচনা করে পরামর্শ ও চিকিৎসা লিখুন।', to: '/app/emr', icon: ClipboardList, action: 'চিকিৎসা নথি খুলুন' },
+      { title: 'প্রেসক্রিপশন', description: 'রোগীর জন্য ওষুধের নির্দেশনা লিখুন ও চূড়ান্ত করুন।', to: '/app/prescriptions', icon: Pill, action: 'প্রেসক্রিপশন খুলুন' },
+    ],
+  },
+  [ROLES.RECEPTIONIST]: {
+    intro: 'রোগী নিবন্ধন, অ্যাপয়েন্টমেন্ট এবং আগত রোগীদের সহায়তা করুন।',
+    modules: [
+      { title: 'রোগী ব্যবস্থাপনা', description: 'রোগীর প্রোফাইল খুঁজুন, নতুন রোগী নথিভুক্ত করুন এবং তথ্য হালনাগাদ করুন।', to: '/app/patients', icon: UsersRound, action: 'রোগী তালিকা খুলুন' },
+      { title: 'অ্যাপয়েন্টমেন্ট', description: 'রোগীর সাক্ষাতের সময়সূচি এবং আগমনের অবস্থা পরিচালনা করুন।', to: '/app/appointments', icon: CalendarDays, action: 'সময়সূচি খুলুন' },
+      { title: 'ভর্তি ও বিল', description: 'ভর্তি সংক্রান্ত তথ্য এবং রোগীর বিল দেখুন।', to: '/app/admissions', icon: CreditCard, action: 'ভর্তি তথ্য খুলুন' },
+    ],
+  },
+  [ROLES.NURSE]: {
+    intro: 'রোগীর প্রাথমিক পরীক্ষা, vital signs, নমুনা এবং ওয়ার্ডের কাজ সামলান।',
+    modules: [
+      { title: 'রোগী ও ট্রায়াজ', description: 'অপেক্ষমাণ রোগীদের অগ্রাধিকার ও প্রাথমিক স্বাস্থ্যতথ্য নথিভুক্ত করুন।', to: '/app/appointments', icon: UsersRound, action: 'ট্রায়াজ তালিকা খুলুন' },
+      { title: 'ল্যাব নমুনা', description: 'নমুনা সংগ্রহ এবং পরীক্ষার অগ্রগতি দেখুন।', to: '/app/labs', icon: FlaskConical, action: 'ল্যাব কাজ খুলুন' },
+      { title: 'ওয়ার্ড ও বেড', description: 'ভর্তি রোগী এবং বেডের বর্তমান অবস্থা দেখুন।', to: '/app/wards', icon: ClipboardList, action: 'ওয়ার্ড বোর্ড খুলুন' },
+    ],
+  },
+  [ROLES.ACCOUNTANT]: {
+    intro: 'ইনভয়েস, পেমেন্ট এবং আর্থিক প্রতিবেদন যাচাই ও হালনাগাদ করুন।',
+    modules: [
+      { title: 'ইনভয়েস ও পেমেন্ট', description: 'রোগীর বিল, পাওনা এবং পেমেন্টের অবস্থা পরিচালনা করুন।', to: '/app/billing', icon: CreditCard, action: 'বিলিং খুলুন' },
+      { title: 'আর্থিক প্রতিবেদন', description: 'অনুমোদিত আর্থিক প্রতিবেদন ও হিসাবের সারাংশ দেখুন।', to: '/app/reports', icon: ClipboardList, action: 'প্রতিবেদন খুলুন' },
+      { title: 'হাসপাতালের সেবা', description: 'বিলিংয়ে ব্যবহৃত সেবার তালিকা ও মূল্য দেখুন।', to: '/app/services', icon: BookOpen, action: 'সেবা তালিকা খুলুন' },
+    ],
+  },
+  [ROLES.PATIENT]: {
+    intro: 'ডাক্তার খুঁজুন, সুবিধাজনক সময় বেছে অ্যাপয়েন্টমেন্ট নিন এবং নিজের স্বাস্থ্যতথ্য দেখুন।',
+    modules: [
+      { title: 'ডাক্তার খুঁজুন', description: 'বিভাগ ও বিশেষজ্ঞতা অনুযায়ী ডাক্তার এবং তাঁদের সময়সূচি দেখুন।', to: '/doctors', icon: Stethoscope, action: 'ডাক্তার দেখুন' },
+      { title: 'অ্যাপয়েন্টমেন্ট নিন', description: 'উপলভ্য তারিখ ও সময়ের মধ্য থেকে সাক্ষাতের সময় নিশ্চিত করুন।', to: '/app/patient/appointments', icon: CalendarDays, action: 'অ্যাপয়েন্টমেন্ট নিন' },
+      { title: 'আমার স্বাস্থ্য নথি', description: 'নিজের চিকিৎসা সারাংশ, প্রেসক্রিপশন ও পরীক্ষার ফলাফল দেখুন।', to: '/app/patient/record', icon: ClipboardList, action: 'স্বাস্থ্য নথি খুলুন' },
+    ],
+  },
+};
 
 export function RoleDashboardShellPage() {
   const { user } = useAuth();
-  const { t, language } = useLanguage();
-  const [probeStatus, setProbeStatus] = useState({ loading: true, message: '', error: '' });
-  const roleMeta = ROLE_META[user?.role] || {
-    label: user?.role,
-    probePath: '/protected/dashboard',
-    description: 'Authenticated MediCare HMS workspace.',
+  const roleMeta = ROLE_META[user?.role];
+  const content = DASHBOARD_CONTENT[user?.role] || {
+    intro: 'আপনার কাজের স্থান এবং সহায়তার নির্দেশনা দেখুন।',
+    modules: [],
   };
-  const roleLabelKeys = {
-    super_admin: 'roleSuperAdmin',
-    doctor: 'roleDoctor',
-    receptionist: 'roleReceptionist',
-    nurse: 'roleNurse',
-    accountant: 'roleAccountant',
-    patient: 'rolePatient',
-  };
-  const roleLabel = t(roleLabelKeys[user?.role]) || roleMeta.label;
+  const welcomeKey = `medicare-onboarding-complete:${user?.id}`;
+  const [showWelcome, setShowWelcome] = useState(() => localStorage.getItem(welcomeKey) !== 'true');
 
-  useEffect(() => {
-    let active = true;
-
-    async function verifyRoleRoute() {
-      setProbeStatus({ loading: true, message: '', error: '' });
-      try {
-        const res = await authApi.probeProtectedRoute(roleMeta.probePath);
-        if (active) {
-          setProbeStatus({
-            loading: false,
-            message: res.message || 'Role authorization verified',
-            error: '',
-          });
-        }
-      } catch (err) {
-        if (active) {
-          setProbeStatus({ loading: false, message: '', error: err.message });
-        }
-      }
-    }
-
-    verifyRoleRoute();
-    return () => {
-      active = false;
-    };
-  }, [roleMeta.probePath]);
+  function dismissWelcome() {
+    localStorage.setItem(welcomeKey, 'true');
+    setShowWelcome(false);
+  }
 
   return (
     <AppShell>
       <div className="space-y-6">
-        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-          <div>
-            <h1 className="font-display text-2xl font-semibold text-slate-900">
-              {roleLabel} {language === 'bn' ? 'ওয়ার্কস্পেস' : 'Workspace'}
-            </h1>
-            <p className="mt-1 text-sm text-slate-600">{roleMeta.description}</p>
+        <header className="rounded-2xl bg-gradient-to-r from-emerald-950 to-emerald-800 p-6 text-white shadow-sm sm:p-8">
+          <p className="text-sm font-medium text-emerald-200">{roleMeta?.label || 'কর্মক্ষেত্র'}</p>
+          <h1 className="mt-2 font-display text-2xl font-bold sm:text-3xl">
+            স্বাগতম, {user?.fullName || 'ব্যবহারকারী'}
+          </h1>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-emerald-50">{content.intro}</p>
+          <Link
+            to={user?.role === ROLES.PATIENT ? '/doctors' : '/app/help'}
+            className="mt-5 inline-flex min-h-10 items-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-emerald-900 transition hover:bg-emerald-50"
+          >
+            {user?.role === ROLES.PATIENT ? 'ডাক্তার খুঁজুন' : 'ব্যবহার নির্দেশিকা দেখুন'}
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+        </header>
+
+        {showWelcome && (
+          <Card className="border-emerald-200 bg-emerald-50/70">
+            <CardContent className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center">
+              <div>
+                <p className="font-semibold text-emerald-950">আপনার নতুন কর্মক্ষেত্রে স্বাগতম</p>
+                <p className="mt-1 text-sm text-emerald-900">
+                  এই পাতার কাজের কার্ডগুলো থেকে শুরু করুন, অথবা ধাপে ধাপে নির্দেশিকা দেখুন।
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Link to="/app/help" className="inline-flex min-h-10 items-center rounded-lg border border-emerald-300 px-3 text-sm font-medium text-emerald-900 hover:bg-white">
+                  নির্দেশিকা
+                </Link>
+                <Button type="button" variant="ghost" onClick={dismissWelcome}>
+                  বুঝেছি
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        <section>
+          <div className="mb-4">
+            <h2 className="text-lg font-semibold text-slate-900">আপনার কাজের মডিউল</h2>
+            <p className="mt-1 text-sm text-slate-600">প্রতিটি কার্ডে কী করা যায় এবং কোথা থেকে শুরু করবেন তা দেখুন।</p>
           </div>
-          <Badge tone="emerald">নিরাপদ সেশন যাচাইকৃত</Badge>
-        </div>
-
-        <Alert tone="amber">
-          এটি ডেমো/স্টেজিং পরিবেশ। এখানে কোনো লাইভ আর্থিক বা ক্লিনিক্যাল KPI দেখানো হয় না; নমুনা রেকর্ডগুলো কৃত্রিম এবং বাস্তব হাসপাতালের পরিসংখ্যান নয়।
-        </Alert>
-
-        <div className="grid gap-6 md:grid-cols-2">
-          <Card>
-            <CardHeader>
-              <div className="flex items-center gap-2">
-                <UserCheck className="h-5 w-5 text-blue-600" />
-                <CardTitle>Authenticated Session</CardTitle>
-              </div>
-              <CardDescription>Hydrated from GET /api/v1/auth/me via HttpOnly cookie.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-2 text-sm">
-              <div className="flex justify-between border-b border-slate-100 py-1.5">
-                <span className="text-slate-500">Full Name</span>
-                <span className="font-medium text-slate-900">{user?.fullName}</span>
-              </div>
-              <div className="flex justify-between border-b border-slate-100 py-1.5">
-                <span className="text-slate-500">Email</span>
-                <span className="font-mono text-xs text-slate-900">{user?.email}</span>
-              </div>
-              <div className="flex justify-between py-1.5">
-                <span className="text-slate-500">Assigned Role</span>
-                <Badge tone="blue">{user?.role}</Badge>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="h-5 w-5 text-blue-600" />
-                <CardTitle>Server RBAC Route Check</CardTitle>
-              </div>
-              <CardDescription>
-                Live check against <code className="font-mono text-xs">{roleMeta.probePath}</code>
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {probeStatus.loading && (
-                <p className="text-sm text-slate-500">Verifying server role authorization...</p>
-              )}
-              {probeStatus.message && <Alert tone="emerald">{probeStatus.message}</Alert>}
-              {probeStatus.error && <Alert tone="rose">{probeStatus.error}</Alert>}
-            </CardContent>
-          </Card>
-        </div>
-
-        {user?.role === ROLES.SUPER_ADMIN && (
-          <Card className="border-blue-200 bg-blue-50/40">
-            <CardHeader className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-              <div>
-                <CardTitle className="flex items-center gap-2">
-                  <Users className="h-5 w-5 text-blue-600" />
-                  Module 1: User &amp; Staff Management
-                </CardTitle>
-                <CardDescription className="mt-1">
-                  Create staff accounts, assign canonical roles, and activate or deactivate users.
-                </CardDescription>
-              </div>
-              <Link to="/app/admin/users">
-                <Button>Open Staff &amp; Role Directory</Button>
-              </Link>
-            </CardHeader>
-          </Card>
-        )}
-
-        {user?.role === ROLES.SUPER_ADMIN && (
-          <Card className="border-blue-200 bg-blue-50/40">
-            <CardHeader className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-              <div>
-                <CardTitle className="flex items-center gap-2">
-                  <Users className="h-5 w-5 text-blue-600" />
-                  Module 4: Doctor Management
-                </CardTitle>
-                <CardDescription className="mt-1">
-                  Link doctor accounts to clinical departments, credentials, and weekly schedules.
-                </CardDescription>
-              </div>
-              <Link to="/app/admin/doctors">
-                <Button>Open Doctor Management</Button>
-              </Link>
-            </CardHeader>
-          </Card>
-        )}
-
-        {user?.role === ROLES.SUPER_ADMIN && (
-          <Card className="border-blue-200 bg-blue-50/40">
-            <CardHeader className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-              <div>
-                <CardTitle className="flex items-center gap-2">
-                  <Users className="h-5 w-5 text-blue-600" />
-                  Module 3: Department Management
-                </CardTitle>
-                <CardDescription className="mt-1">
-                  Configure clinical departments, unique codes, and active or archived status.
-                </CardDescription>
-              </div>
-              <Link to="/app/admin/departments">
-                <Button>Open Department Directory</Button>
-              </Link>
-            </CardHeader>
-          </Card>
-        )}
-
-        <Card className="border-blue-200 bg-blue-50/40">
-          <CardHeader className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-            <div>
-              <CardTitle className="flex items-center gap-2">
-                <Users className="h-5 w-5 text-blue-600" />
-                Module 2: Patient Management
-              </CardTitle>
-              <CardDescription className="mt-1">
-                {user?.role === ROLES.PATIENT
-                  ? 'View your MRN, medical background, and update emergency contact details.'
-                  : 'Access role-scoped patient directory, MRN registration, and patient profiles.'}
-              </CardDescription>
-            </div>
-            <Link to={user?.role === ROLES.PATIENT ? '/app/patient/record' : '/app/patients'}>
-              <Button>
-                {user?.role === ROLES.PATIENT ? 'Open My Health Record' : 'Open Patient Directory'}
-              </Button>
-            </Link>
-          </CardHeader>
-        </Card>
-
-        {user?.role !== ROLES.ACCOUNTANT && (
-          <Card className="border-blue-200 bg-blue-50/40">
-            <CardHeader className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-              <div>
-                <CardTitle className="flex items-center gap-2">
-                  <Users className="h-5 w-5 text-blue-600" />
-                  Module 5: Appointment Management
-                </CardTitle>
-                <CardDescription className="mt-1">
-                  {user?.role === ROLES.PATIENT
-                    ? 'Book consultations, view available slots, reschedule, or cancel visits.'
-                    : user?.role === ROLES.SUPER_ADMIN
-                      ? 'View read-only outpatient appointment volume and scheduling summary.'
-                      : 'Manage outpatient booking, triage queues, and consultation status.'}
-                </CardDescription>
-              </div>
-              <Link
-                to={
-                  user?.role === ROLES.PATIENT ? '/app/patient/appointments' : '/app/appointments'
-                }
-              >
-                <Button>
-                  {user?.role === ROLES.PATIENT ? 'Open My Appointments' : 'Open Appointments'}
-                </Button>
-              </Link>
-            </CardHeader>
-          </Card>
-        )}
-
-        {[ROLES.DOCTOR, ROLES.NURSE, ROLES.PATIENT].includes(user?.role) && (
-          <Card className="border-blue-200 bg-blue-50/40">
-            <CardHeader className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-              <div>
-                <CardTitle className="flex items-center gap-2">
-                  <Users className="h-5 w-5 text-blue-600" />
-                  Module 6: Medical Records
-                </CardTitle>
-                <CardDescription className="mt-1">
-                  {user?.role === ROLES.DOCTOR
-                    ? 'Review consolidated EMRs, vitals, draft encounters, and clinical addendums.'
-                    : user?.role === ROLES.NURSE
-                      ? 'Capture triage vital signs and monitor active patient readiness.'
-                      : 'View your recorded vital signs and finalized consultation summaries.'}
-                </CardDescription>
-              </div>
-              <Link
-                to={
-                  user?.role === ROLES.DOCTOR
-                    ? '/app/emr'
-                    : user?.role === ROLES.NURSE
-                      ? '/app/appointments'
-                      : '/app/patient/record'
-                }
-              >
-                <Button>
-                  {user?.role === ROLES.DOCTOR
-                    ? 'Open Clinical Workspace'
-                    : user?.role === ROLES.NURSE
-                      ? 'Open Triage & Vitals'
-                      : 'View Clinical Summaries'}
-                </Button>
-              </Link>
-            </CardHeader>
-          </Card>
-        )}
-
-        {[ROLES.DOCTOR, ROLES.PATIENT].includes(user?.role) && (
-          <Card className="border-emerald-200 bg-emerald-50/40">
-            <CardHeader className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-              <div>
-                <CardTitle className="flex items-center gap-2">
-                  <Pill className="h-5 w-5 text-emerald-600" />
-                  Module 7: Prescription Management
-                </CardTitle>
-                <CardDescription className="mt-1">
-                  {user?.role === ROLES.DOCTOR
-                    ? 'Create digital prescriptions, manage Draft orders, and finalize patient medications.'
-                    : 'View your finalized digital prescriptions and medication instructions.'}
-                </CardDescription>
-              </div>
-              <Link
-                to={
-                  user?.role === ROLES.DOCTOR
-                    ? '/app/prescriptions'
-                    : '/app/patient/record#prescriptions'
-                }
-              >
-                <Button>
-                  {user?.role === ROLES.DOCTOR ? 'Open Prescriptions' : 'View Prescriptions'}
-                </Button>
-              </Link>
-            </CardHeader>
-          </Card>
-        )}
-
-        {[ROLES.DOCTOR, ROLES.NURSE, ROLES.PATIENT].includes(user?.role) && (
-          <Card className="border-indigo-200 bg-indigo-50/40">
-            <CardHeader className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-              <div>
-                <CardTitle className="flex items-center gap-2">
-                  <FlaskConical className="h-5 w-5 text-indigo-600" />
-                  Module 8: Laboratory Management
-                </CardTitle>
-                <CardDescription className="mt-1">
-                  {user?.role === ROLES.DOCTOR
-                    ? 'Order laboratory diagnostics, review structured results, and publish reports.'
-                    : user?.role === ROLES.NURSE
-                      ? 'Manage sample collection and laboratory processing status.'
-                      : 'View your published laboratory reports and download diagnostic attachments.'}
-                </CardDescription>
-              </div>
-              <Link
-                to={
-                  user?.role === ROLES.PATIENT ? '/app/patient/record#labs' : '/app/labs'
-                }
-              >
-                <Button>
-                  {user?.role === ROLES.DOCTOR
-                    ? 'Open Lab Orders'
-                    : user?.role === ROLES.NURSE
-                      ? 'Open Lab Sample Queue'
-                      : 'View Lab Reports'}
-                </Button>
-              </Link>
-            </CardHeader>
-          </Card>
-        )}
-
-        {[ROLES.SUPER_ADMIN, ROLES.ACCOUNTANT, ROLES.DOCTOR, ROLES.NURSE].includes(user?.role) && (
-          <Card className="border-amber-200 bg-amber-50/40">
-            <CardHeader className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-              <div>
-                <CardTitle className="flex items-center gap-2">
-                  <Pill className="h-5 w-5 text-amber-600" />
-                  Module 9: Pharmacy Management
-                </CardTitle>
-                <CardDescription className="mt-1">
-                  {user?.role === ROLES.SUPER_ADMIN
-                    ? 'Manage medication catalog, reorder thresholds, minor-unit pricing, and stock.'
-                    : user?.role === ROLES.ACCOUNTANT
-                      ? 'Review medication inventory and update integer minor-unit pricing.'
-                      : 'View medication stock and dispense finalized prescriptions atomically.'}
-                </CardDescription>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Link to="/app/pharmacy/catalog">
-                  <Button variant={[ROLES.DOCTOR, ROLES.NURSE].includes(user?.role) ? 'secondary' : 'default'}>
-                    {user?.role === ROLES.ACCOUNTANT ? 'Open Pharmacy Pricing' : 'Open Pharmacy Catalog'}
-                  </Button>
-                </Link>
-                {[ROLES.DOCTOR, ROLES.NURSE].includes(user?.role) && (
-                  <Link to="/app/pharmacy/dispense">
-                    <Button>Open Dispense Queue</Button>
-                  </Link>
-                )}
-              </div>
-            </CardHeader>
-          </Card>
-        )}
-
-        {[ROLES.SUPER_ADMIN, ROLES.ACCOUNTANT, ROLES.RECEPTIONIST, ROLES.PATIENT].includes(user?.role) && (
-          <Card className="border-sky-200 bg-sky-50/40">
-            <CardHeader className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-              <div>
-                <CardTitle className="flex items-center gap-2">
-                  <Receipt className="h-5 w-5 text-sky-600" />
-                  Module 10: Billing, Payments &amp; Settings
-                </CardTitle>
-                <CardDescription className="mt-1">
-                  {user?.role === ROLES.SUPER_ADMIN
-                    ? 'Configure global hospital currency, minor-unit precision, and operational rules.'
-                    : user?.role === ROLES.ACCOUNTANT
-                      ? 'Manage Draft/issued invoices, discounts, simulated payments, refunds, and billing rules.'
-                      : user?.role === ROLES.RECEPTIONIST
-                        ? 'Create front-desk invoices and record simulated patient payments.'
-                        : 'View your hospital invoices and payment transaction receipts.'}
-                </CardDescription>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {[ROLES.ACCOUNTANT, ROLES.RECEPTIONIST, ROLES.PATIENT].includes(user?.role) && (
-                  <Link to="/app/billing">
-                    <Button>
-                      {user?.role === ROLES.PATIENT ? 'Open My Billing' : 'Open Billing & Invoices'}
-                    </Button>
-                  </Link>
-                )}
-                {[ROLES.SUPER_ADMIN, ROLES.ACCOUNTANT].includes(user?.role) && (
-                  <Link to="/app/settings">
-                    <Button variant={user?.role === ROLES.ACCOUNTANT ? 'secondary' : 'default'}>
-                      Hospital Settings
-                    </Button>
-                  </Link>
-                )}
-              </div>
-            </CardHeader>
-          </Card>
-        )}
-
-        <Card className="border-teal-200 bg-teal-50/40">
-          <CardHeader className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-            <div>
-              <CardTitle className="flex items-center gap-2">
-                <BedDouble className="h-5 w-5 text-teal-600" />
-                Module 11: Bed &amp; Admission Management
-              </CardTitle>
-              <CardDescription className="mt-1">
-                {user?.role === ROLES.SUPER_ADMIN
-                  ? 'Configure hospital wards, daily bed-charge links, and live bed availability.'
-                  : user?.role === ROLES.ACCOUNTANT
-                    ? 'Review non-PHI inpatient stays and clear discharge billing.'
-                    : user?.role === ROLES.PATIENT
-                      ? 'View your inpatient admission history and discharge summaries.'
-                      : 'Manage inpatient admissions, atomic bed assignments, transfers, and discharges.'}
-              </CardDescription>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {user?.role !== ROLES.SUPER_ADMIN && (
-                <Link to="/app/admissions">
-                  <Button>
-                    {user?.role === ROLES.PATIENT ? 'View My Admissions' : 'Open Admissions'}
-                  </Button>
-                </Link>
-              )}
-              {user?.role !== ROLES.PATIENT && (
-                <Link to="/app/wards">
-                  <Button variant={user?.role === ROLES.SUPER_ADMIN ? 'default' : 'secondary'}>
-                    {user?.role === ROLES.SUPER_ADMIN ? 'Manage Wards & Beds' : 'Live Bed Board'}
-                  </Button>
-                </Link>
-              )}
-            </div>
-          </CardHeader>
-        </Card>
-
-        {[ROLES.SUPER_ADMIN, ROLES.ACCOUNTANT, ROLES.RECEPTIONIST, ROLES.DOCTOR].includes(
-          user?.role
-        ) && (
-          <Card className="border-violet-200 bg-violet-50/40">
-            <CardHeader className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-              <div>
-                <CardTitle className="flex items-center gap-2">
-                  <BarChart3 className="h-5 w-5 text-violet-600" />
-                  Module 12: Reports &amp; Analytics
-                </CardTitle>
-                <CardDescription className="mt-1">
-                  {user?.role === ROLES.SUPER_ADMIN
-                    ? 'View facility operational KPIs, high-level financial totals, and all-domain audit logs.'
-                    : user?.role === ROLES.ACCOUNTANT
-                      ? 'Analyze minor-unit revenue breakdowns, payment methods, and billing audit logs.'
-                      : user?.role === ROLES.RECEPTIONIST
-                        ? 'Track appointment utilization, department trends, and turnaround metrics.'
-                        : 'Review your own appointment utilization and turnaround statistics.'}
-                </CardDescription>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Link to="/app/reports">
-                  <Button>Open Reports &amp; Analytics</Button>
-                </Link>
-                {[ROLES.SUPER_ADMIN, ROLES.ACCOUNTANT].includes(user?.role) && (
-                  <Link to="/app/audit-logs">
-                    <Button variant="secondary">Open Audit Logs</Button>
-                  </Link>
-                )}
-              </div>
-            </CardHeader>
-          </Card>
-        )}
-
-        <Card className="border-indigo-200 bg-indigo-50/40">
-          <CardHeader className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-            <div>
-              <CardTitle className="flex items-center gap-2">
-                <Sparkles className="h-5 w-5 text-indigo-600" />
-                Module 13: Google Gemini AI Suite
-              </CardTitle>
-              <CardDescription className="mt-1">
-                {user?.role === ROLES.SUPER_ADMIN
-                  ? 'Run aggregated, non-identifiable AI Hospital Analytics alongside Recharts dashboards.'
-                  : user?.role === ROLES.ACCOUNTANT
-                    ? 'Generate finance-only AI Hospital Analytics from anonymized billing aggregates.'
-                    : user?.role === ROLES.DOCTOR
-                      ? 'Use doctor-reviewed AI summarizers in Labs, EMR, and Prescriptions.'
-                      : user?.role === ROLES.RECEPTIONIST
-                        ? 'Use the non-diagnostic AI Appointment Assistant during front-desk booking.'
-                        : user?.role === ROLES.PATIENT
-                          ? 'Get plain-language medication guides and non-diagnostic appointment intake help.'
-                          : 'Core clinical AI summarizers are restricted to licensed doctors; all other HMS workflows remain active.'}
-              </CardDescription>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {[ROLES.SUPER_ADMIN, ROLES.ACCOUNTANT].includes(user?.role) && (
-                <Link to="/app/reports">
-                  <Button>Open AI Analytics</Button>
-                </Link>
-              )}
-              {user?.role === ROLES.DOCTOR && (
-                <>
-                  <Link to="/app/labs">
-                    <Button>Labs AI Summary</Button>
-                  </Link>
-                  <Link to="/app/emr">
-                    <Button variant="secondary">EMR Notes AI</Button>
-                  </Link>
-                </>
-              )}
-              {user?.role === ROLES.RECEPTIONIST && (
-                <Link to="/app/appointments">
-                  <Button>AI Intake Booking</Button>
-                </Link>
-              )}
-              {user?.role === ROLES.PATIENT && (
-                <>
-                  <Link to="/app/patient/record#prescriptions">
-                    <Button>Medication AI Guide</Button>
-                  </Link>
-                  <Link to="/app/patient/appointments">
-                    <Button variant="secondary">AI Booking Help</Button>
-                  </Link>
-                </>
-              )}
-            </div>
-          </CardHeader>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Upcoming Modules in Development Order</CardTitle>
-            <CardDescription>
-              Core HMS modules (Modules 1–12) and the assistive Google Gemini AI Suite are now integrated with role-based access control.
-            </CardDescription>
-          </CardHeader>
-        </Card>
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {content.modules.map((module) => {
+              const Icon = module.icon;
+              return (
+                <Card key={module.title} className="border-emerald-100 transition hover:-translate-y-0.5 hover:shadow-md">
+                  <CardHeader>
+                    <div className="mb-1 flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-100 text-emerald-800">
+                      <Icon className="h-5 w-5" />
+                    </div>
+                    <CardTitle>{module.title}</CardTitle>
+                    <CardDescription className="leading-6">{module.description}</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <Link to={module.to} className="inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-emerald-800 hover:text-emerald-950">
+                      {module.action}
+                      <ArrowRight className="h-4 w-4" />
+                    </Link>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        </section>
       </div>
     </AppShell>
   );

@@ -161,21 +161,21 @@ describe('Sprint 4 (S4-QA-02): Doctor Management Frontend QA', () => {
 
     renderPublicDirectory();
 
-    expect(await screen.findByText('Loading public doctor directory...')).toBeTruthy();
+    expect(await screen.findByText('ডাক্তারদের তথ্য আনা হচ্ছে…')).toBeTruthy();
 
     // Resolve first call -> error on retry test? Actually resolve first as error!
     resolveFirst(jsonResponse(500, { success: false, error: { message: 'Directory unavailable' } }));
-    expect(await screen.findByText('Directory unavailable')).toBeTruthy();
+    expect(await screen.findByText('ডাক্তারদের তথ্য আনা যায়নি। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।')).toBeTruthy();
 
     // Retry -> second call also error or third -> let's click Retry twice cleanly
-    fireEvent.click(screen.getByRole('button', { name: /retry/i }));
+    fireEvent.click(screen.getByRole('button', { name: /আবার চেষ্টা করুন/i }));
     await waitFor(() => expect(publicCall).toBe(2));
-    fireEvent.click(screen.getByRole('button', { name: /retry/i }));
+    fireEvent.click(screen.getByRole('button', { name: /আবার চেষ্টা করুন/i }));
 
     expect(await screen.findByText('Dr. Ayesha Rahman')).toBeTruthy();
     expect(screen.getByText('Dr. Tariq Hasan')).toBeTruthy();
-    expect(screen.getByText('Mon 09:00–13:00')).toBeTruthy();
-    expect(screen.getByText('20 min consultation slot')).toBeTruthy();
+    expect(screen.getByText('সোম 09:00–13:00')).toBeTruthy();
+    expect(screen.getByText('পরামর্শের সময় 20 মিনিট')).toBeTruthy();
 
     // Privacy check: never expose licenseNumber, email, phone, or internal userId
     expect(screen.queryByText(/BMDC-1001/i)).toBeNull();
@@ -183,18 +183,18 @@ describe('Sprint 4 (S4-QA-02): Doctor Management Frontend QA', () => {
     expect(screen.queryByText(/user-doc-1/i)).toBeNull();
 
     // Department filter
-    fireEvent.change(screen.getByLabelText('Filter by department'), { target: { value: 'dept-2' } });
+    fireEvent.change(screen.getByLabelText('বিভাগ অনুযায়ী বাছাই করুন'), { target: { value: 'dept-2' } });
     await waitFor(() => {
       expect(screen.queryByText('Dr. Ayesha Rahman')).toBeNull();
       expect(screen.getByText('Dr. Tariq Hasan')).toBeTruthy();
     });
 
     // Empty state via search
-    fireEvent.change(screen.getByLabelText('Search public doctors'), {
+    fireEvent.change(screen.getByLabelText('ডাক্তারের নাম বা বিশেষজ্ঞতা দিয়ে খুঁজুন'), {
       target: { value: 'nonexistent' },
     });
-    fireEvent.submit(screen.getByLabelText('Search public doctors').closest('form'));
-    expect(await screen.findByText('No active doctors match your current search criteria.')).toBeTruthy();
+    fireEvent.submit(screen.getByLabelText('ডাক্তারের নাম বা বিশেষজ্ঞতা দিয়ে খুঁজুন').closest('form'));
+    expect(await screen.findByText('এই খোঁজের সঙ্গে মেলে এমন ডাক্তার পাওয়া যায়নি।')).toBeTruthy();
   });
 
   it('B. includes Browse Doctors link on LandingPage and restricts /app/admin/doctors to super_admin', async () => {
@@ -212,11 +212,11 @@ describe('Sprint 4 (S4-QA-02): Doctor Management Frontend QA', () => {
     });
 
     const { unmount } = renderPublicDirectory('/');
-    expect(await screen.findByRole('link', { name: /browse doctors/i })).toBeTruthy();
+    expect(await screen.findByRole('link', { name: /ডাক্তার দেখুন/i })).toBeTruthy();
     unmount();
 
     renderAdminDoctors();
-    expect(await screen.findByText(/access denied/i)).toBeTruthy();
+    expect(await screen.findByText(/প্রবেশের অনুমতি নেই/i)).toBeTruthy();
 
     const adminNav = getSidebarItemsForRole(ROLES.SUPER_ADMIN);
     expect(adminNav.some((item) => item.label === 'ডাক্তারগণ' && item.to === '/app/admin/doctors' && item.implemented)).toBe(true);

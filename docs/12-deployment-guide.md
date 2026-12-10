@@ -66,13 +66,30 @@ public browser configuration, not a secret.
 
 ## One-time Super Admin provisioning
 
-Provisioning is a separate manual command; it is not part of application startup. In a trusted
-operator environment, set the standard validated production configuration (`NODE_ENV`, `MONGO_URI`,
-`JWT_SECRET`, `CLIENT_URL`, and `GEMINI_API_KEY`) plus `SUPER_ADMIN_EMAIL` and
-`SUPER_ADMIN_PASSWORD`, then run `npm run provision:super-admin` from `server/`. The command hashes
-the password, creates only a missing canonical `super_admin`, does not reset an existing password,
-and rejects an email assigned to another role. Do not pass credentials as command-line arguments or
-print them. Remove the password from the operator environment after the command completes.
+Provisioning is a separate manual command; it is not part of application startup. In the Render
+backend service's **Environment** settings, set `SUPER_ADMIN_EMAIL` to the primary email
+`mabdullah539629@gmail.com` and set `SUPER_ADMIN_PASSWORD` to a new secret chosen by you. Save the
+secret as an environment variable, not a command argument.
+
+From the backend service Shell (when available), run the command from the `server/` service root.
+If Shell access is unavailable, run it from a trusted operator environment configured with the
+production runtime variables (`NODE_ENV`, `MONGO_URI`, `JWT_SECRET`, `CLIENT_URL`, and
+`GEMINI_API_KEY`); do not copy credentials into logs or shell history.
+
+- If the primary account is missing, run `npm run provision:super-admin`. It hashes the password,
+  creates only the missing canonical `super_admin`, preserves an existing password, and rejects
+  conflicting Super Admin accounts or an email assigned to another role.
+- If the account already exists but its password is unknown, run
+  `npm run reset:super-admin-password`. It hashes the newly chosen password and increments
+  `tokenVersion` to invalidate active sessions. This reset command never creates an account.
+
+Neither command runs at application startup. Remove `SUPER_ADMIN_PASSWORD` from the service
+environment after the one-time operation, unless you are intentionally performing another reset.
+
+Self-service email password reset is available only after all `SMTP_*` settings in
+`server/.env.example` are configured with a real provider and delivery is verified. Until then, the
+forgot-password page directs users to contact an administrator. No email delivery provider is
+preconfigured by the repository.
 
 ## Deployment verification
 

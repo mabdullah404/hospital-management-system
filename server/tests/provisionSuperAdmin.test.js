@@ -1,4 +1,4 @@
-import { after, before, describe, it } from 'node:test';
+import { after, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import bcrypt from 'bcryptjs';
 import { MongoMemoryServer } from 'mongodb-memory-server';
@@ -12,6 +12,7 @@ import { connectDB, disconnectDB } from '../src/config/db.js';
 import { createApp } from '../src/app.js';
 import { User } from '../src/models/User.js';
 import { provisionPrimarySuperAdmin } from '../src/seeds/provisionSuperAdmin.js';
+import { resetPrimarySuperAdminPassword } from '../src/seeds/resetSuperAdminPassword.js';
 import { ROLES } from '../src/utils/constants.js';
 
 let mongoServer;
@@ -23,7 +24,7 @@ const productionEnv = {
   JWT_SECRET: 'test-production-jwt-secret-with-more-than-32-characters',
   CLIENT_URL: 'https://medicare.example.test',
   GEMINI_API_KEY: 'test-gemini-key',
-  SUPER_ADMIN_EMAIL: 'primary.admin@medicare.test',
+  SUPER_ADMIN_EMAIL: 'mabdullah539629@gmail.com',
 };
 
 async function withProductionEnv(callback) {
@@ -47,6 +48,10 @@ describe('Explicit Super Admin provisioning', () => {
     mongoServer = await MongoMemoryServer.create();
     await connectDB(mongoServer.getUri());
     app = createApp();
+  });
+
+  beforeEach(async () => {
+    await User.deleteMany({});
   });
 
   after(async () => {
@@ -95,17 +100,44 @@ describe('Explicit Super Admin provisioning', () => {
     assert.equal(adminDashboard.body.data.scope, 'system_governance');
   });
 
-  it('refuses to take over an email assigned to another role', async () => {
+  it('resets the primary password only through the explicit reset workflow and invalidates old sessions', async () => {
+    await withProductionEnv(async () => {
+      process.env.SUPER_ADMIN_PASSWORD = 'InitialPassword#9274';
+      await provisionPrimarySuperAdmin({ skipConnection: true });
+
+      const oldAgent = request.agent(app);
+      await oldAgent.post('/api/v1/auth/login').send({
+        email: productionEnv.SUPER_ADMIN_EMAIL,
+        password: 'InitialPassword#9274',
+      });
+
+      process.env.SUPER_ADMIN_PASSWORD = 'NewSecurePassword#9274';
+      assert.deepEqual(await resetPrimarySuperAdminPassword({ skipConnection: true }), { reset: true });
+      assert.equal((await oldAgent.get('/api/v1/auth/me')).status, 401);
+
+      const account = await User.findOne({ email: productionEnv.SUPER_ADMIN_EMAIL }).select('+passwordHash');
+      assert.equal(await bcrypt.compare('NewSecurePassword#9274', account.passwordHash), true);
+      assert.equal(await bcrypt.compare('InitialPassword#9274', account.passwordHash), false);
+
+      const newLogin = await request(app).post('/api/v1/auth/login').send({
+        email: productionEnv.SUPER_ADMIN_EMAIL,
+        password: 'NewSecurePassword#9274',
+      });
+      assert.equal(newLogin.status, 200);
+      assert.equal(newLogin.body.data.user.role, ROLES.SUPER_ADMIN);
+    });
+  });
+
+  it('refuses to take over the primary email when it belongs to another role', async () => {
     await User.create({
       fullName: 'Existing Doctor',
-      email: 'existing.doctor@medicare.test',
+      email: productionEnv.SUPER_ADMIN_EMAIL,
       passwordHash: await bcrypt.hash('ExistingPassword#9274', 6),
       role: ROLES.DOCTOR,
       isActive: true,
     });
 
     await withProductionEnv(async () => {
-      process.env.SUPER_ADMIN_EMAIL = 'existing.doctor@medicare.test';
       process.env.SUPER_ADMIN_PASSWORD = 'PrimaryTest#9274';
       await assert.rejects(
         provisionPrimarySuperAdmin({ skipConnection: true }),
@@ -113,7 +145,39 @@ describe('Explicit Super Admin provisioning', () => {
       );
     });
 
-    const unchanged = await User.findOne({ email: 'existing.doctor@medicare.test' });
+    const unchanged = await User.findOne({ email: productionEnv.SUPER_ADMIN_EMAIL });
     assert.equal(unchanged.role, ROLES.DOCTOR);
+  });
+
+  it('rejects configuration that targets a different Super Admin email', async () => {
+    await withProductionEnv(async () => {
+      process.env.SUPER_ADMIN_EMAIL = 'other.admin@medicare.test';
+      process.env.SUPER_ADMIN_PASSWORD = 'PrimaryTest#9274';
+      await assert.rejects(
+        provisionPrimarySuperAdmin({ skipConnection: true }),
+        /must match the configured primary/
+      );
+    });
+    assert.equal(await User.countDocuments({ role: ROLES.SUPER_ADMIN }), 0);
+  });
+
+  it('refuses to provision alongside another Super Admin account', async () => {
+    await User.create({
+      fullName: 'Additional Admin',
+      email: 'additional.admin@medicare.test',
+      passwordHash: await bcrypt.hash('ExistingPassword#9274', 6),
+      role: ROLES.SUPER_ADMIN,
+      isActive: true,
+    });
+
+    await withProductionEnv(async () => {
+      process.env.SUPER_ADMIN_PASSWORD = 'PrimaryTest#9274';
+      await assert.rejects(
+        provisionPrimarySuperAdmin({ skipConnection: true }),
+        /Another Super Admin account exists/
+      );
+    });
+
+    assert.equal(await User.countDocuments({ email: productionEnv.SUPER_ADMIN_EMAIL }), 0);
   });
 });

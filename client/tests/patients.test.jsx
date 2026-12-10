@@ -280,7 +280,7 @@ describe('Module 2: Patient Management Frontend UI, Registration, Masking & RBAC
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/403 — Access Denied/i)).toBeInTheDocument();
+      expect(screen.getByText(/প্রবেশের অনুমতি নেই/i)).toBeInTheDocument();
     });
 
     render(
@@ -681,7 +681,7 @@ describe('Module 2: Patient Management Frontend UI, Registration, Masking & RBAC
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/403 — Access Denied/i)).toBeInTheDocument();
+      expect(screen.getByText(/প্রবেশের অনুমতি নেই/i)).toBeInTheDocument();
     });
     unmount();
 

@@ -3,6 +3,7 @@ import { User } from '../models/User.js';
 import { ConflictError, NotFoundError, ValidationError } from '../errors/AppError.js';
 import { AUDIT_DOMAINS, AUDIT_OUTCOMES, ROLES } from '../utils/constants.js';
 import { buildPaginationMeta, escapeRegex, parsePagination } from '../utils/pagination.js';
+import { PRIMARY_SUPER_ADMIN_EMAIL } from '../utils/primarySuperAdmin.js';
 import { recordAuditEvent } from './audit.service.js';
 
 function getSaltRounds() {
@@ -78,6 +79,9 @@ export async function getUserById(userId) {
  */
 export async function createUser(payload, actorId, ipAddress = null) {
   const normalizedEmail = payload.email.trim().toLowerCase();
+  if (payload.role === ROLES.SUPER_ADMIN) {
+    throw new ConflictError('The primary Super Admin account is provisioned separately.');
+  }
   const existing = await User.findOne({ email: normalizedEmail }).lean();
 
   if (existing) {
@@ -123,6 +127,9 @@ export async function updateUser(userId, payload, actorId, ipAddress = null) {
 
   if (payload.email !== undefined) {
     const normalizedEmail = payload.email.trim().toLowerCase();
+    if (user.email === PRIMARY_SUPER_ADMIN_EMAIL && normalizedEmail !== PRIMARY_SUPER_ADMIN_EMAIL) {
+      throw new ConflictError('The primary Super Admin email cannot be changed.');
+    }
     if (normalizedEmail !== user.email) {
       const duplicate = await User.findOne({ email: normalizedEmail, _id: { $ne: user._id } }).lean();
       if (duplicate) {
@@ -165,6 +172,12 @@ export async function changeUserRole(userId, newRole, actorId, ipAddress = null)
   }
 
   const previousRole = user.role;
+  if (newRole === ROLES.SUPER_ADMIN && user.email !== PRIMARY_SUPER_ADMIN_EMAIL) {
+    throw new ConflictError('Only the configured primary account can hold the Super Admin role.');
+  }
+  if (user.email === PRIMARY_SUPER_ADMIN_EMAIL && newRole !== ROLES.SUPER_ADMIN) {
+    throw new ConflictError('The primary account must retain the Super Admin role.');
+  }
   if (previousRole === newRole) {
     return user.toSafeProfile();
   }
@@ -208,6 +221,9 @@ export async function changeUserStatus(userId, nextIsActive, actorId, ipAddress 
   }
 
   const previousStatus = user.isActive;
+  if (user.email === PRIMARY_SUPER_ADMIN_EMAIL && !nextIsActive) {
+    throw new ConflictError('The primary Super Admin account cannot be deactivated.');
+  }
   if (previousStatus === nextIsActive) {
     return user.toSafeProfile();
   }

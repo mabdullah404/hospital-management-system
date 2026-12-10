@@ -107,6 +107,14 @@ describe('Module 1: User and Staff Management CRUD & RBAC', () => {
     assert.equal(createRes.body.data.user.passwordHash, undefined);
     const createdId = createRes.body.data.user.id;
 
+    const additionalAdminRes = await adminAgent.post('/api/v1/users').send({
+      fullName: 'Second Super Admin',
+      email: 'second-admin@medicare.local',
+      password: 'Password123',
+      role: ROLES.SUPER_ADMIN,
+    });
+    assert.equal(additionalAdminRes.status, 409);
+
     // Duplicate email rejected
     const dupRes = await adminAgent.post('/api/v1/users').send({
       fullName: 'Duplicate',

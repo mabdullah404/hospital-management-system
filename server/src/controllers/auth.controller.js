@@ -1,8 +1,11 @@
 import { getEnv } from '../config/env.js';
+import { User } from '../models/User.js';
 import {
   changeUserPassword,
   loginUser,
   registerPatient,
+  requestPasswordReset,
+  resetUserPassword,
   updateOwnProfile,
 } from '../services/auth.service.js';
 import { recordAuditEvent } from '../services/audit.service.js';
@@ -50,6 +53,7 @@ export async function logout(req, res) {
   res.clearCookie(env.cookieName, getClearCookieOptions());
 
   if (actor?.id) {
+    await User.updateOne({ _id: actor.id }, { $inc: { tokenVersion: 1 } });
     await recordAuditEvent({
       actorId: actor.id,
       actorRole: actor.role || 'anonymous',
@@ -91,6 +95,27 @@ export async function changePassword(req, res) {
     success: true,
     message: 'Password updated successfully',
     data: { user },
+  });
+}
+
+export async function forgotPassword(req, res) {
+  await requestPasswordReset({ email: req.body.email });
+  res.status(202).json({
+    success: true,
+    message: 'অ্যাকাউন্ট থাকলে পাসওয়ার্ড পুনর্নির্ধারণের নির্দেশনা ইমেইলে পাঠানো হয়েছে।',
+    data: null,
+  });
+}
+
+export async function resetPassword(req, res) {
+  await resetUserPassword({
+    token: req.body.token,
+    newPassword: req.body.newPassword,
+  });
+  res.status(200).json({
+    success: true,
+    message: 'পাসওয়ার্ড সফলভাবে পরিবর্তন করা হয়েছে। আবার সাইন ইন করুন।',
+    data: null,
   });
 }
 

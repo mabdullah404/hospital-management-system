@@ -15,6 +15,20 @@ export const authApi = {
       skipUnauthorizedCallback: true,
     }),
 
+  forgotPassword: (payload) =>
+    apiRequest('/auth/forgot-password', {
+      method: 'POST',
+      body: payload,
+      skipUnauthorizedCallback: true,
+    }),
+
+  resetPassword: (payload) =>
+    apiRequest('/auth/reset-password', {
+      method: 'POST',
+      body: payload,
+      skipUnauthorizedCallback: true,
+    }),
+
   logout: () =>
     apiRequest('/auth/logout', {
       method: 'POST',

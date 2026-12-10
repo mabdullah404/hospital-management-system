@@ -193,12 +193,12 @@ describe('Sprint 11 (Module 11 Frontend QA): Bed & Admission Management', () => 
     // super_admin denied on /app/admissions; patient denied on /app/wards
     currentUser = { id: 'u-adm', fullName: 'Super Admin', role: ROLES.SUPER_ADMIN };
     const { unmount: u2 } = renderRoutes('/app/admissions');
-    await waitFor(() => expect(screen.getByText(/403 — access denied/i)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/প্রবেশের অনুমতি নেই/i)).toBeTruthy());
     u2();
 
     currentUser = { id: 'u-pat', fullName: 'Patient', role: ROLES.PATIENT };
     renderRoutes('/app/wards');
-    await waitFor(() => expect(screen.getByText(/403 — access denied/i)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/প্রবেশের অনুমতি নেই/i)).toBeTruthy());
   });
 
   it('C. InvoiceFormModal calculates bed stay days from linked Admission dailyRateServiceId', async () => {

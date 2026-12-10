@@ -16,6 +16,10 @@ export const ROLE_OPTIONS = Object.freeze([
   { value: ROLES.PATIENT, label: 'রোগী' },
 ]);
 
+export const ROLE_ASSIGNMENT_OPTIONS = Object.freeze(
+  ROLE_OPTIONS.filter((option) => option.value !== ROLES.SUPER_ADMIN)
+);
+
 export const ROLE_META = Object.freeze({
   [ROLES.SUPER_ADMIN]: {
     label: 'সুপার অ্যাডমিন',
@@ -76,6 +80,7 @@ export function getSidebarItemsForRole(role) {
       { label: 'হাসপাতাল সেটিংস', to: '/app/settings', implemented: true, exact: false },
       { label: 'রিপোর্ট ও বিশ্লেষণ', to: '/app/reports', implemented: true, exact: false },
       { label: 'নিরাপত্তা লগ', to: '/app/audit-logs', implemented: true, exact: false },
+      { label: 'সহায়তা কেন্দ্র', to: '/app/help', implemented: true, exact: false },
       { label: 'প্রোফাইল ও নিরাপত্তা', to: '/app/profile', implemented: true, exact: true },
     ];
   }
@@ -133,8 +138,9 @@ export function getSidebarItemsForRole(role) {
     ],
   };
 
-  const items = [...(roleSections[role] || [{ label: 'Dashboard', to: home, implemented: true, exact: true }])];
+  const items = [...(roleSections[role] || [{ label: 'ড্যাশবোর্ড', to: home, implemented: true, exact: true }])];
 
-  items.push({ label: 'My Profile & Security', to: '/app/profile', implemented: true, exact: true });
+  items.push({ label: 'সহায়তা কেন্দ্র', to: '/app/help', implemented: true, exact: false });
+  items.push({ label: 'প্রোফাইল ও নিরাপত্তা', to: '/app/profile', implemented: true, exact: true });
   return items;
 }

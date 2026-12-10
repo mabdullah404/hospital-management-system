@@ -16,14 +16,14 @@ export function UnauthorizedPage() {
           <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-rose-50 text-rose-600">
             <ShieldAlert className="h-6 w-6" />
           </div>
-          <CardTitle>403 — Access Denied</CardTitle>
+          <CardTitle>প্রবেশের অনুমতি নেই</CardTitle>
           <CardDescription>
-            Your current role does not have permission to view this workspace.
+            আপনার বর্তমান ভূমিকা থেকে এই পাতাটি দেখার অনুমতি নেই।
           </CardDescription>
         </CardHeader>
         <CardContent>
           <Link to={target}>
-            <Button className="w-full">Return to Permitted Dashboard</Button>
+            <Button className="w-full">নিজের ড্যাশবোর্ডে ফিরুন</Button>
           </Link>
         </CardContent>
       </Card>

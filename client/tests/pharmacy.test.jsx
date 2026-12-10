@@ -287,7 +287,7 @@ describe('Sprint 9 (Stage 04 Frontend): Pharmacy Management QA', () => {
     ]) {
       activeRole = role;
       const { unmount } = renderRoutes(path);
-      await waitFor(() => expect(screen.getByText(/403 — access denied/i)).toBeTruthy());
+      await waitFor(() => expect(screen.getByText(/প্রবেশের অনুমতি নেই/i)).toBeTruthy());
       unmount();
     }
   });

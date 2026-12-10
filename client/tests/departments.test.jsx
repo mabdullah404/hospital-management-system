@@ -599,7 +599,7 @@ describe('Sprint 3 (S3-QA-02): Department Management Frontend QA', () => {
     renderDepartmentsPage(ROLES.DOCTOR);
 
     await waitFor(() => {
-      expect(screen.getByText(/403 — Access Denied/i)).toBeInTheDocument();
+      expect(screen.getByText(/প্রবেশের অনুমতি নেই/i)).toBeInTheDocument();
     });
   });
 

@@ -316,9 +316,9 @@ describe('Sprint 8 (Stage 04 Frontend): Laboratory Management QA', () => {
     });
 
     renderRoutes('/app/admin/users');
-    const grantButtons = await screen.findAllByRole('button', { name: /Grant Lab Publish/i });
+    const grantButtons = await screen.findAllByRole('button', { name: /ফল প্রকাশের অনুমতি দিন/i });
     fireEvent.click(grantButtons[0]);
-    expect(await screen.findByText(/Lab Publish: On/i)).toBeInTheDocument();
+    expect(await screen.findByText(/পরীক্ষার ফল প্রকাশ: চালু/i)).toBeInTheDocument();
     cleanup();
 
     // Restricted roles blocked from /app/labs
@@ -330,7 +330,7 @@ describe('Sprint 8 (Stage 04 Frontend): Laboratory Management QA', () => {
         return jsonResponse(404, { success: false });
       });
       renderRoutes('/app/labs');
-      expect(await screen.findByText(/403 — Access Denied/i)).toBeInTheDocument();
+      expect(await screen.findByText(/প্রবেশের অনুমতি নেই/i)).toBeInTheDocument();
       cleanup();
     }
   });

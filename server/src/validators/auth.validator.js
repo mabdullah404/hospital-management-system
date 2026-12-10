@@ -46,6 +46,24 @@ export const changePasswordSchema = z
   })
   .strict();
 
+export const forgotPasswordSchema = z
+  .object({
+    email: z.string({ required_error: 'Email is required' }).trim().email('Please provide a valid email address'),
+  })
+  .strict();
+
+export const resetPasswordSchema = z
+  .object({
+    token: z.string({ required_error: 'Reset token is required' }).min(20).max(200),
+    newPassword: z
+      .string({ required_error: 'New password is required' })
+      .min(8, 'New password must be at least 8 characters')
+      .max(128, 'New password cannot exceed 128 characters')
+      .regex(/[A-Za-z]/, 'New password must contain at least one letter')
+      .regex(/\d/, 'New password must contain at least one number'),
+  })
+  .strict();
+
 export const updateProfileSchema = z
   .object({
     fullName: z.string().trim().min(2).max(100).optional(),

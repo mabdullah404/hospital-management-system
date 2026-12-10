@@ -13,6 +13,7 @@ import { createApp } from '../src/app.js';
 import { User } from '../src/models/User.js';
 import { AuditLog } from '../src/models/AuditLog.js';
 import { ROLES } from '../src/utils/constants.js';
+import { requestPasswordReset, resetUserPassword } from '../src/services/auth.service.js';
 
 let mongoServer;
 let app;
@@ -145,11 +146,16 @@ describe('MediCare HMS Auth, HTTP-Only Cookies, Validation & RBAC', () => {
     assert.equal(meRes.status, 200);
     assert.equal(meRes.body.data.user.email, 'doctor@medicare.local');
 
+    const staleCookie = loginRes.headers['set-cookie'][0].split(';')[0];
     const logoutRes = await agent.post('/api/v1/auth/logout');
     assert.equal(logoutRes.status, 200);
 
     const afterLogoutMe = await agent.get('/api/v1/auth/me');
     assert.equal(afterLogoutMe.status, 401);
+    assert.equal(
+      (await request(app).get('/api/v1/auth/me').set('Cookie', staleCookie)).status,
+      401
+    );
   });
 
   it('invalidates prior sessions immediately when password changes or user is deactivated', async () => {
@@ -193,6 +199,98 @@ describe('MediCare HMS Auth, HTTP-Only Cookies, Validation & RBAC', () => {
     await User.findByIdAndUpdate(user._id, { isActive: false });
     const deactivatedMe = await oldAgent.get('/api/v1/auth/me');
     assert.equal(deactivatedMe.status, 401);
+  });
+
+  it('sends one-time reset links only when configured and invalidates the link and existing sessions after reset', async () => {
+    const user = await createSeededUser({
+      fullName: 'Reset Test',
+      email: 'reset@medicare.local',
+      role: ROLES.PATIENT,
+    });
+    const oldAgent = request.agent(app);
+    await oldAgent.post('/api/v1/auth/login').send({
+      email: user.email,
+      password: 'Password123',
+    });
+
+    const previousSmtpEnv = Object.fromEntries(
+      ['SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASSWORD', 'SMTP_FROM', 'SMTP_SECURE']
+        .map((key) => [key, process.env[key]])
+    );
+    let capturedResetUrl = '';
+    try {
+      Object.assign(process.env, {
+        SMTP_HOST: 'smtp.example.test',
+        SMTP_PORT: '587',
+        SMTP_USER: 'mailer@example.test',
+        SMTP_PASSWORD: 'test-only-mail-password',
+        SMTP_FROM: 'MediCare HMS <no-reply@example.test>',
+        SMTP_SECURE: 'false',
+      });
+
+      const requestResult = await requestPasswordReset(
+        { email: user.email },
+        async ({ to, resetUrl }) => {
+          assert.equal(to, user.email);
+          capturedResetUrl = resetUrl;
+        }
+      );
+      assert.deepEqual(requestResult, { requested: true });
+      let unknownEmailSent = false;
+      assert.deepEqual(
+        await requestPasswordReset(
+          { email: 'unknown@medicare.local' },
+          async () => {
+            unknownEmailSent = true;
+          }
+        ),
+        { requested: true }
+      );
+      assert.equal(unknownEmailSent, false);
+
+      const token = new URL(capturedResetUrl).searchParams.get('token');
+      assert.ok(token);
+      const withToken = await User.findById(user._id).select('+passwordResetTokenHash');
+      assert.notEqual(withToken.passwordResetTokenHash, token);
+
+      await resetUserPassword({ token, newPassword: 'NewPassword456' });
+      assert.equal((await oldAgent.get('/api/v1/auth/me')).status, 401);
+      await assert.rejects(
+        resetUserPassword({ token, newPassword: 'AnotherPassword789' }),
+        /অকার্যকর বা মেয়াদোত্তীর্ণ/
+      );
+
+      const newLogin = await request(app).post('/api/v1/auth/login').send({
+        email: user.email,
+        password: 'NewPassword456',
+      });
+      assert.equal(newLogin.status, 200);
+    } finally {
+      for (const [key, value] of Object.entries(previousSmtpEnv)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
+  });
+
+  it('does not expose account existence when reset email is not configured', async () => {
+    const previousSmtpEnv = Object.fromEntries(
+      ['SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASSWORD', 'SMTP_FROM', 'SMTP_SECURE']
+        .map((key) => [key, process.env[key]])
+    );
+    for (const key of Object.keys(previousSmtpEnv)) delete process.env[key];
+    try {
+      const res = await request(app).post('/api/v1/auth/forgot-password').send({
+        email: 'unknown@medicare.local',
+      });
+      assert.equal(res.status, 503);
+      assert.doesNotMatch(JSON.stringify(res.body), /unknown@medicare\.local/);
+    } finally {
+      for (const [key, value] of Object.entries(previousSmtpEnv)) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
   });
 
   it('allows safe profile updates on /users/me and blocks role mutation', async () => {

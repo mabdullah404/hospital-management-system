@@ -67,9 +67,9 @@
 - **URL:** `/api/v1/auth/register`
 - **Authentication:** None (Public)
 - **Required Role:** Public visitor (server hardcodes `role: "patient"`)
-- **Request Body:** `{ "fullName": "string", "email": "string", "password": "string", "phone": "string", "dateOfBirth": "ISO Date", "gender": "male|female|other|prefer_not_to_say" }`
+- **Request Body:** `{ "fullName": "string", "email": "string", "password": "string", "phone?": "string" }`
 - **Response Format:** `201 Created` + sets `HttpOnly` JWT cookie; returns safe user + created `Patient` MRN.
-- **Validation:** Password strength (`>= 8 chars`), unique email, valid DOB `<= today`; any client-supplied `role` field is stripped/rejected.
+- **Validation:** Password is 8–128 characters and includes a letter and number; email must be unique; any client-supplied `role` field is rejected.
 - **Error Responses:** `400` (validation failure), `409` (email already exists), `429` (rate limit exceeded).
 
 ### 1.3 Logout
@@ -78,7 +78,7 @@
 - **Authentication:** Required (or idempotent cookie clear)
 - **Required Role:** Any authenticated role
 - **Request Body:** None
-- **Response Format:** `200 OK` + clears `medicare_token` cookie; `{ "success": true, "message": "Logged out successfully" }`.
+- **Response Format:** `200 OK` + clears the session cookie and revokes existing sessions for that account.
 - **Validation:** None.
 - **Error Responses:** `500`.
 
@@ -99,8 +99,25 @@
 - **Required Role:** Any authenticated role
 - **Request Body:** `{ "currentPassword": "string", "newPassword": "string" }`
 - **Response Format:** `200 OK` (increments `tokenVersion` and re-issues refreshed `HttpOnly` JWT cookie).
-- **Validation:** `currentPassword` must match stored hash; `newPassword >= 8 chars` and must differ from `currentPassword`.
+- **Validation:** `currentPassword` must match the stored hash; `newPassword` must be 8–128 characters, include a letter and number, and differ from `currentPassword`.
 - **Error Responses:** `400` (weak/same password), `401` (wrong current password or unauthenticated).
+
+### 1.6 Forgot Password
+- **HTTP Method:** `POST`
+- **URL:** `/api/v1/auth/forgot-password`
+- **Authentication:** None (Public; rate-limited)
+- **Request Body:** `{ "email": "string" }`
+- **Response Format:** `202 Accepted` with a generic response that does not disclose whether the email belongs to an account.
+- **Delivery:** Requires server-side SMTP configuration. Without it, the API returns `503 SERVICE_UNAVAILABLE` and directs the user to contact an administrator.
+
+### 1.7 Reset Password
+- **HTTP Method:** `POST`
+- **URL:** `/api/v1/auth/reset-password`
+- **Authentication:** None (Public; rate-limited)
+- **Request Body:** `{ "token": "single-use email token", "newPassword": "string" }`
+- **Validation:** The token is stored as a hash, expires after one hour, and can be used once. The new password must be 8–128 characters and include a letter and number.
+- **Response Format:** `200 OK`; password is changed and existing sessions are revoked.
+- **Error Responses:** `400` (invalid password shape), `401` (invalid or expired reset token), `429` (rate limit exceeded).
 
 ---
 

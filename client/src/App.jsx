@@ -7,6 +7,8 @@ import { ROLES } from '@/utils/roles';
 import { LandingPage } from '@/pages/LandingPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { RegisterPage } from '@/pages/RegisterPage';
+import { ForgotPasswordPage } from '@/pages/ForgotPasswordPage';
+import { ResetPasswordPage } from '@/pages/ResetPasswordPage';
 import { RoleDashboardShellPage } from '@/pages/RoleDashboardShellPage';
 import { StaffManagementPage } from '@/pages/admin/StaffManagementPage';
 import { ServiceCatalogPage } from '@/pages/admin/ServiceCatalogPage';
@@ -30,6 +32,7 @@ import { ReportsPage } from '@/pages/reports/ReportsPage';
 import { HospitalSettingsPage } from '@/pages/settings/HospitalSettingsPage';
 import { PrescriptionsPage } from '@/pages/prescriptions/PrescriptionsPage';
 import { ProfilePage } from '@/pages/ProfilePage';
+import { HelpPage } from '@/pages/HelpPage';
 import { UnauthorizedPage } from '@/pages/UnauthorizedPage';
 
 export function App() {
@@ -42,10 +45,13 @@ export function App() {
           <Route path="/doctors" element={<DoctorDirectoryPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/unauthorized" element={<UnauthorizedPage />} />
 
           <Route element={<ProtectedRoute />}>
             <Route path="/app/profile" element={<ProfilePage />} />
+            <Route path="/app/help" element={<HelpPage />} />
 
             <Route element={<RoleRoute allowedRoles={[ROLES.SUPER_ADMIN]} />}>
               <Route path="/app/admin" element={<RoleDashboardShellPage />} />

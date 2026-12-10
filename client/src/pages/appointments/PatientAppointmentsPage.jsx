@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Calendar, CalendarClock, Eye, Plus, RefreshCw, XCircle } from 'lucide-react';
 import { aiApi } from '@/services/aiApi';
 import { appointmentApi } from '@/services/appointmentApi';
@@ -17,10 +18,10 @@ import { Input, Label } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 
 const VISIT_TYPE_OPTIONS = [
-  { value: 'new_consultation', label: 'New Consultation' },
-  { value: 'follow_up', label: 'Follow-Up' },
-  { value: 'routine_checkup', label: 'Routine Checkup' },
-  { value: 'emergency', label: 'Emergency' },
+  { value: 'new_consultation', label: 'নতুন পরামর্শ' },
+  { value: 'follow_up', label: 'ফলো-আপ' },
+  { value: 'routine_checkup', label: 'নিয়মিত স্বাস্থ্য পরীক্ষা' },
+  { value: 'emergency', label: 'জরুরি' },
 ];
 
 const STATUS_TONES = {
@@ -33,19 +34,37 @@ const STATUS_TONES = {
   Cancelled: 'rose',
   No_Show: 'slate',
 };
+const STATUS_LABELS = {
+  Scheduled: 'নির্ধারিত',
+  Checked_In: 'উপস্থিত',
+  In_Triage: 'প্রাথমিক পরীক্ষা',
+  Ready_For_Doctor: 'ডাক্তারের অপেক্ষায়',
+  In_Consultation: 'পরামর্শ চলছে',
+  Completed: 'সম্পন্ন',
+  Cancelled: 'বাতিল',
+  No_Show: 'অনুপস্থিত',
+};
 
 function formatDateTime(iso) {
   if (!iso) return '—';
-  return new Date(iso).toLocaleString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
+  return new Date(iso).toLocaleString('bn-BD', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
   });
 }
 
+function getAppointmentError(error, fallback) {
+  if (error.status === 409) return 'নির্বাচিত সময়টি আর উপলভ্য নেই। নতুন সময় বেছে আবার চেষ্টা করুন।';
+  if (error.status === 403) return 'এই কাজটি করার অনুমতি নেই।';
+  if (error.status === 429) return 'অনেকবার চেষ্টা করা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।';
+  if (!error.status) return 'সার্ভারের সঙ্গে যোগাযোগ করা যাচ্ছে না। সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।';
+  return fallback;
+}
+
 export function PatientAppointmentsPage() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const requestedDoctorProfileId = location.state?.doctorProfileId || '';
   const [appointments, setAppointments] = useState([]);
   const [doctors, setDoctors] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -86,7 +105,7 @@ export function PatientAppointmentsPage() {
       const res = await appointmentApi.getAppointments({ limit: 50 });
       setAppointments(res.data?.appointments || []);
     } catch (err) {
-      setPageError(err.message || 'Failed to load your appointments.');
+      setPageError(getAppointmentError(err, 'আপনার অ্যাপয়েন্টমেন্ট আনা যায়নি। আবার চেষ্টা করুন।'));
     } finally {
       setLoading(false);
     }
@@ -97,7 +116,7 @@ export function PatientAppointmentsPage() {
       const res = await doctorApi.getDoctors({ limit: 100 });
       setDoctors(res.data?.doctors || []);
     } catch {
-      // Handled gracefully if picker has no options
+      setPageError('ডাক্তারের তালিকা আনা যায়নি। পরে আবার চেষ্টা করুন।');
     }
   }, []);
 
@@ -106,10 +125,34 @@ export function PatientAppointmentsPage() {
     fetchDoctors();
   }, [fetchMyAppointments, fetchDoctors]);
 
-  function openBookModal() {
+  useEffect(() => {
+    if (!requestedDoctorProfileId || !doctors.length) return;
+    const doctorExists = doctors.some((doctor) => doctor.id === requestedDoctorProfileId);
+    if (!doctorExists) return;
+    setBookForm({
+      doctorProfileId: requestedDoctorProfileId,
+      date: getTodayDateString(),
+      scheduledStart: '',
+      visitType: 'new_consultation',
+      reason: '',
+    });
+    setBookOpen(true);
+    navigate(location.pathname, { replace: true, state: null });
+  }, [doctors, location.pathname, navigate, requestedDoctorProfileId]);
+
+  useEffect(() => {
+    if (!bookOpen || bookForm.doctorProfileId || doctors.length === 0) return;
+    setBookForm((previous) =>
+      previous.doctorProfileId
+        ? previous
+        : { ...previous, doctorProfileId: doctors[0].id }
+    );
+  }, [bookForm.doctorProfileId, bookOpen, doctors]);
+
+  function openBookModal(doctorProfileId = '') {
     setModalError('');
     setBookForm({
-      doctorProfileId: doctors[0]?.id || '',
+      doctorProfileId: doctorProfileId || doctors[0]?.id || '',
       date: getTodayDateString(),
       scheduledStart: '',
       visitType: 'new_consultation',
@@ -136,11 +179,11 @@ export function PatientAppointmentsPage() {
     setModalError('');
 
     if (!bookForm.doctorProfileId) {
-      setModalError('Please select a doctor.');
+      setModalError('একজন ডাক্তার নির্বাচন করুন।');
       return;
     }
     if (!bookForm.scheduledStart) {
-      setModalError('Please select an available time slot.');
+      setModalError('উপলভ্য সময় থেকে একটি স্লট নির্বাচন করুন।');
       return;
     }
 
@@ -154,10 +197,10 @@ export function PatientAppointmentsPage() {
         ...(bookForm.reason.trim() ? { reason: bookForm.reason.trim() } : {}),
       });
       setBookOpen(false);
-      setFeedback(`Booked appointment ${res.data?.appointment?.appointmentNo || ''}.`);
+      setFeedback(`আপনার অ্যাপয়েন্টমেন্ট ${res.data?.appointment?.appointmentNo || ''} নিশ্চিত হয়েছে।`);
       await fetchMyAppointments();
     } catch (err) {
-      setModalError(err.message || 'Failed to book appointment.');
+      setModalError(getAppointmentError(err, 'অ্যাপয়েন্টমেন্ট বুক করা যায়নি। আবার চেষ্টা করুন।'));
       if (err.status === 409) {
         setBookForm((prev) => ({ ...prev, scheduledStart: '' }));
         setSlotRefreshKey((k) => k + 1);
@@ -173,7 +216,7 @@ export function PatientAppointmentsPage() {
     setModalError('');
 
     if (!rescheduleForm.scheduledStart) {
-      setModalError('Please select a new available time slot.');
+      setModalError('নতুন উপলভ্য সময় নির্বাচন করুন।');
       return;
     }
 
@@ -183,11 +226,11 @@ export function PatientAppointmentsPage() {
         scheduledStart: rescheduleForm.scheduledStart,
         ...(rescheduleForm.reason.trim() ? { reason: rescheduleForm.reason.trim() } : {}),
       });
-      setFeedback(`Rescheduled appointment ${rescheduleTarget.appointmentNo}.`);
+      setFeedback(`অ্যাপয়েন্টমেন্ট ${rescheduleTarget.appointmentNo} পুনর্নির্ধারণ করা হয়েছে।`);
       setRescheduleTarget(null);
       await fetchMyAppointments();
     } catch (err) {
-      setModalError(err.message || 'Failed to reschedule appointment.');
+      setModalError(getAppointmentError(err, 'সময় পরিবর্তন করা যায়নি। আবার চেষ্টা করুন।'));
       if (err.status === 409) {
         setRescheduleForm((prev) => ({ ...prev, scheduledStart: '' }));
         setSlotRefreshKey((k) => k + 1);
@@ -203,7 +246,7 @@ export function PatientAppointmentsPage() {
     setModalError('');
 
     if (!cancellationReason.trim()) {
-      setModalError('Cancellation reason is required.');
+      setModalError('বাতিলের কারণ লিখুন।');
       return;
     }
 
@@ -213,12 +256,12 @@ export function PatientAppointmentsPage() {
         status: 'Cancelled',
         cancellationReason: cancellationReason.trim(),
       });
-      setFeedback(`Cancelled appointment ${cancelTarget.appointmentNo}.`);
+      setFeedback(`অ্যাপয়েন্টমেন্ট ${cancelTarget.appointmentNo} বাতিল করা হয়েছে।`);
       setCancelTarget(null);
       setCancellationReason('');
       await fetchMyAppointments();
     } catch (err) {
-      setModalError(err.message || 'Failed to cancel appointment.');
+      setModalError(getAppointmentError(err, 'অ্যাপয়েন্টমেন্ট বাতিল করা যায়নি। আবার চেষ্টা করুন।'));
     } finally {
       setSubmitting(false);
     }
@@ -230,15 +273,15 @@ export function PatientAppointmentsPage() {
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <h1 className="font-display text-2xl font-semibold text-slate-900">
-              My Appointments
+              আমার অ্যাপয়েন্টমেন্ট
             </h1>
             <p className="mt-1 text-sm text-slate-600">
-              Book upcoming consultations, reschedule, or manage your scheduled visits.
+              নতুন সাক্ষাতের সময় নিন, আগের বুকিং দেখুন এবং প্রযোজ্য হলে সময় পরিবর্তন বা বাতিল করুন।
             </p>
           </div>
-          <Button onClick={openBookModal}>
+          <Button onClick={() => openBookModal()}>
             <Plus className="h-4 w-4" />
-            Book Appointment
+            অ্যাপয়েন্টমেন্ট নিন
           </Button>
         </div>
 
@@ -249,7 +292,7 @@ export function PatientAppointmentsPage() {
             <span>{pageError}</span>
             <Button size="sm" variant="outline" onClick={fetchMyAppointments}>
               <RefreshCw className="h-3.5 w-3.5" />
-              Retry
+              আবার চেষ্টা করুন
             </Button>
           </Alert>
         )}
@@ -257,34 +300,33 @@ export function PatientAppointmentsPage() {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Calendar className="h-5 w-5 text-blue-600" />
-              Appointment History
+              <Calendar className="h-5 w-5 text-emerald-700" />
+              অ্যাপয়েন্টমেন্টের তালিকা
             </CardTitle>
-            <CardDescription>Only your own MediCare HMS appointments are shown.</CardDescription>
+            <CardDescription>এখানে শুধু আপনার নিজের অ্যাপয়েন্টমেন্ট দেখানো হয়।</CardDescription>
           </CardHeader>
 
           <CardContent>
             {loading ? (
               <p className="py-10 text-center text-sm text-slate-500">
-                Loading your appointments...
+                অ্যাপয়েন্টমেন্ট আনা হচ্ছে…
               </p>
             ) : appointments.length === 0 ? (
               <p className="py-10 text-center text-sm text-slate-500">
-                You have no appointments yet. Click &ldquo;Book Appointment&rdquo; to schedule a
-                visit.
+                এখনো কোনো অ্যাপয়েন্টমেন্ট নেই। নতুন সাক্ষাতের সময় নিতে উপরের বোতামটি চাপুন।
               </p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-left text-sm">
                   <thead>
                     <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
-                      <th className="py-3 pr-4 font-semibold">Appointment No.</th>
-                      <th className="py-3 pr-4 font-semibold">Date &amp; Time</th>
-                      <th className="py-3 pr-4 font-semibold">Doctor</th>
-                      <th className="py-3 pr-4 font-semibold">Department</th>
-                      <th className="py-3 pr-4 font-semibold">Visit Type</th>
-                      <th className="py-3 pr-4 font-semibold">Status</th>
-                      <th className="py-3 text-right font-semibold">Actions</th>
+                      <th className="py-3 pr-4 font-semibold">অ্যাপয়েন্টমেন্ট নম্বর</th>
+                      <th className="py-3 pr-4 font-semibold">তারিখ ও সময়</th>
+                      <th className="py-3 pr-4 font-semibold">ডাক্তার</th>
+                      <th className="py-3 pr-4 font-semibold">বিভাগ</th>
+                      <th className="py-3 pr-4 font-semibold">সাক্ষাতের ধরন</th>
+                      <th className="py-3 pr-4 font-semibold">অবস্থা</th>
+                      <th className="py-3 text-right font-semibold">কাজ</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -312,7 +354,7 @@ export function PatientAppointmentsPage() {
                           </td>
                           <td className="py-3 pr-4">
                             <Badge tone={STATUS_TONES[apt.status] || 'slate'}>
-                              {apt.status.replace(/_/g, ' ')}
+                              {STATUS_LABELS[apt.status] || apt.status}
                             </Badge>
                           </td>
                           <td className="py-3 text-right">
@@ -323,7 +365,7 @@ export function PatientAppointmentsPage() {
                                 onClick={() => setDetailTarget(apt)}
                               >
                                 <Eye className="h-3.5 w-3.5" />
-                                Details
+                                বিস্তারিত
                               </Button>
                               {canModify && (
                                 <Button
@@ -331,7 +373,7 @@ export function PatientAppointmentsPage() {
                                   variant="outline"
                                   onClick={() => openRescheduleModal(apt)}
                                 >
-                                  Reschedule
+                                  সময় পরিবর্তন
                                 </Button>
                               )}
                               {apt.status === 'Scheduled' && (
@@ -345,7 +387,7 @@ export function PatientAppointmentsPage() {
                                   }}
                                 >
                                   <XCircle className="h-3.5 w-3.5 text-rose-600" />
-                                  Cancel
+                                  বাতিল
                                 </Button>
                               )}
                             </div>
@@ -365,7 +407,7 @@ export function PatientAppointmentsPage() {
       <Modal
         open={bookOpen}
         onClose={() => !submitting && setBookOpen(false)}
-        title="Book Appointment"
+        title="অ্যাপয়েন্টমেন্ট বুক করুন"
       >
         <form onSubmit={handleBookSubmit} className="space-y-4">
           {modalError && <Alert tone="rose">{modalError}</Alert>}
@@ -382,8 +424,20 @@ export function PatientAppointmentsPage() {
             refreshKey={slotRefreshKey}
           />
 
+          {bookForm.scheduledStart && (
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+              <p className="font-semibold text-emerald-950">বুকিং নিশ্চিত করার আগে যাচাই করুন</p>
+              <p className="mt-2 text-sm text-emerald-900">
+                ডাক্তার: {doctors.find((doctor) => doctor.id === bookForm.doctorProfileId)?.fullName || '—'}
+              </p>
+              <p className="mt-1 text-sm text-emerald-900">
+                তারিখ ও সময়: {formatDateTime(bookForm.scheduledStart)}
+              </p>
+            </div>
+          )}
+
           <div>
-            <Label htmlFor="patient-visit-type">Visit Type</Label>
+            <Label htmlFor="patient-visit-type">সাক্ষাতের ধরন</Label>
             <Select
               id="patient-visit-type"
               value={bookForm.visitType}
@@ -398,10 +452,10 @@ export function PatientAppointmentsPage() {
           </div>
 
           <div>
-            <Label htmlFor="patient-book-reason">Reason (Optional)</Label>
+            <Label htmlFor="patient-book-reason">সাক্ষাতের কারণ <span className="font-normal text-slate-500">(ঐচ্ছিক)</span></Label>
             <Input
               id="patient-book-reason"
-              placeholder="Briefly describe your symptoms or visit goal..."
+              placeholder="সমস্যা বা সাক্ষাতের কারণ সংক্ষেপে লিখুন"
               maxLength={300}
               value={bookForm.reason}
               onChange={(e) => setBookForm((prev) => ({ ...prev, reason: e.target.value }))}
@@ -409,12 +463,12 @@ export function PatientAppointmentsPage() {
           </div>
 
           <AiAssistPanel
-            title="AI Appointment Assistant"
-            description="Organize symptoms and see suggested departments (booking aid only)."
-            buttonLabel="Suggest Department & Reason"
+            title="লক্ষণ সাজাতে সহায়তা"
+            description="আপনার লেখা লক্ষণ গুছিয়ে নিতে সাহায্য করুন। এটি রোগ নির্ণয় নয়।"
+            buttonLabel="লক্ষণ সাজাতে সাহায্য নিন"
             isNonDiagnostic
             disabled={aiSymptoms.trim().length < 10}
-            disabledReason="Enter at least 10 characters of symptoms below to enable AI guidance."
+            disabledReason="সহায়তা চালু করতে নিচে কমপক্ষে ১০ অক্ষরে লক্ষণ লিখুন।"
             onInvoke={() =>
               aiApi.assistAppointment({
                 symptoms: aiSymptoms.trim(),
@@ -433,24 +487,24 @@ export function PatientAppointmentsPage() {
           >
             <div className="grid gap-2 sm:grid-cols-3">
               <div className="sm:col-span-2">
-                <Label htmlFor="patient-ai-symptoms">Describe Symptoms (10–1000 chars)</Label>
+                <Label htmlFor="patient-ai-symptoms">লক্ষণ লিখুন (১০–১০০০ অক্ষর)</Label>
                 <Input
                   id="patient-ai-symptoms"
-                  placeholder="e.g. Persistent mild chest tightness for two days..."
+                  placeholder="যেমন: দুই দিন ধরে বুকে হালকা চাপ অনুভব করছি"
                   value={aiSymptoms}
                   onChange={(e) => setAiSymptoms(e.target.value)}
                 />
               </div>
               <div>
-                <Label htmlFor="patient-ai-severity">Severity</Label>
+                <Label htmlFor="patient-ai-severity">তীব্রতা</Label>
                 <Select
                   id="patient-ai-severity"
                   value={aiSeverity}
                   onChange={(e) => setAiSeverity(e.target.value)}
                 >
-                  <option value="mild">Mild</option>
-                  <option value="moderate">Moderate</option>
-                  <option value="severe">Severe</option>
+                  <option value="mild">কম</option>
+                  <option value="moderate">মাঝারি</option>
+                  <option value="severe">বেশি</option>
                 </Select>
               </div>
             </div>
@@ -463,10 +517,10 @@ export function PatientAppointmentsPage() {
               disabled={submitting}
               onClick={() => setBookOpen(false)}
             >
-              Cancel
+              বন্ধ করুন
             </Button>
             <Button type="submit" disabled={submitting}>
-              {submitting ? 'Booking...' : 'Confirm Booking'}
+              {submitting ? 'বুকিং হচ্ছে…' : 'অ্যাপয়েন্টমেন্ট নিশ্চিত করুন'}
             </Button>
           </div>
         </form>
@@ -476,7 +530,7 @@ export function PatientAppointmentsPage() {
       <Modal
         open={Boolean(rescheduleTarget)}
         onClose={() => !submitting && setRescheduleTarget(null)}
-        title={`Reschedule ${rescheduleTarget?.appointmentNo || ''}`}
+        title={`সময় পরিবর্তন ${rescheduleTarget?.appointmentNo || ''}`}
       >
         <form onSubmit={handleRescheduleSubmit} className="space-y-4">
           {modalError && <Alert tone="rose">{modalError}</Alert>}
@@ -505,10 +559,10 @@ export function PatientAppointmentsPage() {
               disabled={submitting}
               onClick={() => setRescheduleTarget(null)}
             >
-              Cancel
+              বন্ধ করুন
             </Button>
             <Button type="submit" disabled={submitting}>
-              {submitting ? 'Saving...' : 'Save New Slot'}
+              {submitting ? 'সংরক্ষণ হচ্ছে…' : 'নতুন সময় সংরক্ষণ করুন'}
             </Button>
           </div>
         </form>
@@ -518,15 +572,15 @@ export function PatientAppointmentsPage() {
       <Modal
         open={Boolean(cancelTarget)}
         onClose={() => !submitting && setCancelTarget(null)}
-        title={`Cancel ${cancelTarget?.appointmentNo || ''}`}
+        title={`অ্যাপয়েন্টমেন্ট বাতিল ${cancelTarget?.appointmentNo || ''}`}
       >
         <form onSubmit={handleCancelSubmit} className="space-y-4">
           {modalError && <Alert tone="rose">{modalError}</Alert>}
           <div>
-            <Label htmlFor="patient-cancel-reason">Cancellation Reason</Label>
+            <Label htmlFor="patient-cancel-reason">বাতিলের কারণ</Label>
             <Input
               id="patient-cancel-reason"
-              placeholder="Please provide a reason for cancelling..."
+              placeholder="বাতিলের কারণ লিখুন"
               maxLength={300}
               value={cancellationReason}
               onChange={(e) => setCancellationReason(e.target.value)}
@@ -539,10 +593,10 @@ export function PatientAppointmentsPage() {
               disabled={submitting}
               onClick={() => setCancelTarget(null)}
             >
-              Keep Appointment
+              অ্যাপয়েন্টমেন্ট রাখুন
             </Button>
-            <Button type="submit" variant="danger" disabled={submitting}>
-              {submitting ? 'Cancelling...' : 'Confirm Cancel'}
+            <Button type="submit" variant="destructive" disabled={submitting}>
+              {submitting ? 'বাতিল হচ্ছে…' : 'বাতিল নিশ্চিত করুন'}
             </Button>
           </div>
         </form>
@@ -552,42 +606,42 @@ export function PatientAppointmentsPage() {
       <Modal
         open={Boolean(detailTarget)}
         onClose={() => setDetailTarget(null)}
-        title={`Appointment ${detailTarget?.appointmentNo || ''}`}
+        title={`অ্যাপয়েন্টমেন্ট ${detailTarget?.appointmentNo || ''}`}
       >
         {detailTarget && (
           <div className="space-y-2 text-sm">
             <div className="flex justify-between border-b border-slate-100 py-1.5">
-              <span className="text-slate-500">Doctor</span>
+              <span className="text-slate-500">ডাক্তার</span>
               <span className="font-medium text-slate-900">{detailTarget.doctor?.fullName}</span>
             </div>
             <div className="flex justify-between border-b border-slate-100 py-1.5">
-              <span className="text-slate-500">Department</span>
+              <span className="text-slate-500">বিভাগ</span>
               <span className="text-slate-900">
                 {detailTarget.department?.name} ({detailTarget.department?.code})
               </span>
             </div>
             <div className="flex justify-between border-b border-slate-100 py-1.5">
-              <span className="text-slate-500">Scheduled Time</span>
+              <span className="text-slate-500">নির্ধারিত সময়</span>
               <span className="flex items-center gap-1 text-slate-900">
-                <CalendarClock className="h-3.5 w-3.5 text-blue-600" />
+                <CalendarClock className="h-3.5 w-3.5 text-emerald-700" />
                 {formatDateTime(detailTarget.scheduledStart)}
               </span>
             </div>
             <div className="flex justify-between border-b border-slate-100 py-1.5">
-              <span className="text-slate-500">Status</span>
+              <span className="text-slate-500">অবস্থা</span>
               <Badge tone={STATUS_TONES[detailTarget.status] || 'slate'}>
-                {detailTarget.status.replace(/_/g, ' ')}
+                {STATUS_LABELS[detailTarget.status] || detailTarget.status}
               </Badge>
             </div>
             {detailTarget.reason && (
               <div className="pt-1">
-                <p className="text-xs font-medium text-slate-500">Reason</p>
+                <p className="text-xs font-medium text-slate-500">কারণ</p>
                 <p className="mt-0.5 text-slate-800">{detailTarget.reason}</p>
               </div>
             )}
             {detailTarget.cancellationReason && (
               <div className="pt-1">
-                <p className="text-xs font-medium text-rose-600">Cancellation Reason</p>
+                <p className="text-xs font-medium text-rose-600">বাতিলের কারণ</p>
                 <p className="mt-0.5 text-slate-800">{detailTarget.cancellationReason}</p>
               </div>
             )}

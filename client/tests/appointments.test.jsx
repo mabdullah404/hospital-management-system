@@ -176,36 +176,42 @@ describe('Sprint 5 (Module 5): Appointment Management Frontend QA', () => {
     expect(await screen.findByText('APT-2026-0001')).toBeTruthy();
 
     // Book Appointment
-    fireEvent.click(screen.getByRole('button', { name: /book appointment/i }));
+    fireEvent.click(screen.getByRole('button', { name: /অ্যাপয়েন্টমেন্ট নিন/i }));
+    fireEvent.change(await screen.findByLabelText('অ্যাপয়েন্টমেন্টের তারিখ'), {
+      target: { value: '2099-12-10' },
+    });
     expect(await screen.findByText('09:00–09:20')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /09:00–09:20/i }));
-    fireEvent.click(screen.getByRole('button', { name: /confirm booking/i }));
+    fireEvent.click(screen.getByRole('button', { name: /অ্যাপয়েন্টমেন্ট নিশ্চিত করুন/i }));
 
-    expect(await screen.findByText(/booked appointment APT-2026-0002/i)).toBeTruthy();
+    expect(await screen.findByText(/অ্যাপয়েন্টমেন্ট APT-2026-0002 নিশ্চিত হয়েছে/i)).toBeTruthy();
     expect(lastCreatePayload.patientId).toBeUndefined();
     expect(lastCreatePayload.scheduledEnd).toBeUndefined();
     expect(lastCreatePayload.doctorProfileId).toBe('doc-prof-1');
 
     // Reschedule APT-2026-0001
     const row1 = screen.getByText('APT-2026-0001').closest('tr');
-    fireEvent.click(within(row1).getByRole('button', { name: /reschedule/i }));
+    fireEvent.click(within(row1).getByRole('button', { name: /সময় পরিবর্তন/i }));
+    fireEvent.change(await screen.findByLabelText('অ্যাপয়েন্টমেন্টের তারিখ'), {
+      target: { value: '2099-12-10' },
+    });
     expect(await screen.findByText('09:20–09:40')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /09:20–09:40/i }));
-    fireEvent.click(screen.getByRole('button', { name: /save new slot/i }));
-    expect(await screen.findByText(/rescheduled appointment APT-2026-0001/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /নতুন সময় সংরক্ষণ করুন/i }));
+    expect(await screen.findByText(/অ্যাপয়েন্টমেন্ট APT-2026-0001 পুনর্নির্ধারণ করা হয়েছে/i)).toBeTruthy();
     expect(lastReschedulePayload.scheduledStart).toBe(FUTURE_SLOT_2);
 
     // Cancel requires reason
     const row1After = screen.getByText('APT-2026-0001').closest('tr');
-    fireEvent.click(within(row1After).getByRole('button', { name: /cancel/i }));
-    fireEvent.click(screen.getByRole('button', { name: /confirm cancel/i }));
-    expect(await screen.findByText('Cancellation reason is required.')).toBeTruthy();
+    fireEvent.click(within(row1After).getByRole('button', { name: /বাতিল/i }));
+    fireEvent.click(screen.getByRole('button', { name: /বাতিল নিশ্চিত করুন/i }));
+    expect(await screen.findByText('বাতিলের কারণ লিখুন।')).toBeTruthy();
 
-    fireEvent.change(screen.getByLabelText('Cancellation Reason'), {
+    fireEvent.change(screen.getByLabelText('বাতিলের কারণ'), {
       target: { value: 'Schedule conflict' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /confirm cancel/i }));
-    expect(await screen.findByText(/cancelled appointment APT-2026-0001/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /বাতিল নিশ্চিত করুন/i }));
+    expect(await screen.findByText(/অ্যাপয়েন্টমেন্ট APT-2026-0001 বাতিল করা হয়েছে/i)).toBeTruthy();
   });
 
   it('B. Receptionist books with patientId, handles 409 conflict + refreshes availability, and performs Check-In', async () => {
@@ -465,7 +471,7 @@ describe('Sprint 5 (Module 5): Appointment Management Frontend QA', () => {
     });
 
     renderAppointmentsRoute('/app/appointments');
-    expect(await screen.findByText(/access denied/i)).toBeTruthy();
+    expect(await screen.findByText(/প্রবেশের অনুমতি নেই/i)).toBeTruthy();
     expect(
       getSidebarItemsForRole(ROLES.ACCOUNTANT).some((item) => item.to.includes('appointments'))
     ).toBe(false);

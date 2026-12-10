@@ -307,7 +307,7 @@ export function AdmissionsPage() {
                       {isDoctor && adm.status === 'Admission_Ordered' && (
                         <Button
                           size="sm"
-                          variant="danger"
+                          variant="destructive"
                           onClick={() =>
                             runAction(
                               () => admissionApi.cancelAdmission(adm.id),

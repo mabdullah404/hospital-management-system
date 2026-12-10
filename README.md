@@ -35,13 +35,14 @@ medicare-hms/
 
 ## Current Implementation Status
 
-- **Completed & Verified:**
-  - Decoupled `/client` and `/server` JavaScript-only architecture
-  - HTTP-only JWT cookie authentication (`/api/v1/auth/*`) with `tokenVersion` revocation
-  - 6-Role Least-Privilege RBAC (`super_admin`, `doctor`, `receptionist`, `nurse`, `accountant`, `patient`)
-  - **Module 1: User and Staff Management** (CRUD, role assignment, status toggle, Last Super Admin guard, Super Admin UI)
-  - OWASP ASVS security audit fixes + automated backend (`15/15`) and frontend (`5/5`) test suites
-- **Pending Next Approved Modules:** Modules 2–12 (Patients, Doctors, Departments, Appointments, Medical Records, Prescriptions, Labs, Pharmacy, Billing/Payments, Admissions, Reports, and Gemini AI).
+The JavaScript application includes authentication, staff, patient, department, doctor,
+appointment, medical-record, prescription, laboratory, pharmacy, billing, admission, reporting,
+and AI modules, with six-role RBAC and role-specific workspaces. Demo data is synthetic and
+seeded only by an explicit development command.
+
+Latest local verification for this work: backend **77/77 tests passed**, frontend **61/61 tests
+passed**, and the frontend production build succeeded. The bundle-size advisory remains. SMTP
+password-reset delivery and the live Render database/account were not configured or verified.
 
 ---
 
@@ -101,11 +102,18 @@ created by the seed.
 an admission, an invoice and its payment. Seed scripts are idempotent and are blocked when
 `NODE_ENV=production`. Do not use demo records as clinical or financial information.
 
-Production Super Admin accounts are provisioned manually, never at startup. In a trusted operator
-environment, set the required production configuration (`NODE_ENV`, `MONGO_URI`, `JWT_SECRET`,
-`CLIENT_URL`, and `GEMINI_API_KEY`) plus `SUPER_ADMIN_EMAIL` and `SUPER_ADMIN_PASSWORD`, then run
-`npm run provision:super-admin` from `server/`. The command hashes the password, creates only a
-missing `super_admin`, and leaves existing credentials unchanged.
+Production Super Admin accounts are provisioned manually, never at startup. The only permitted
+primary account is `mabdullah539629@gmail.com`. In a trusted operator environment, set the required
+production configuration (`NODE_ENV`, `MONGO_URI`, `JWT_SECRET`, `CLIENT_URL`, and `GEMINI_API_KEY`)
+plus `SUPER_ADMIN_EMAIL` and `SUPER_ADMIN_PASSWORD`, then run `npm run provision:super-admin` from
+`server/`. The command hashes the password, creates only a missing account, rejects conflicting
+Super Admin accounts, and leaves existing credentials unchanged.
+
+To explicitly rotate the primary account password, set a new `SUPER_ADMIN_PASSWORD` in the trusted
+production environment and run `npm run reset:super-admin-password`. This separate command revokes
+active sessions; it never runs automatically. Remove the temporary password variable after the
+operation. Optional SMTP settings enable one-time email reset links for other account holders; without
+those settings, users must contact an administrator.
 
 ---
 

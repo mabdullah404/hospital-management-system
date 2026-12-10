@@ -441,7 +441,7 @@ describe('Sprint 7 (Stage 04 Frontend): Prescription Management QA', () => {
       });
 
       renderRoutes('/app/prescriptions');
-      expect(await screen.findByText(/403 — Access Denied/i)).toBeInTheDocument();
+      expect(await screen.findByText(/প্রবেশের অনুমতি নেই/i)).toBeInTheDocument();
       cleanup();
     }
 
@@ -475,11 +475,15 @@ describe('Sprint 7 (Stage 04 Frontend): Prescription Management QA', () => {
         return jsonResponse(404, { success: false });
       });
       renderRoutes(path);
-      await screen.findByText(/Upcoming Modules in Development Order/i);
+      await screen.findByText(/আপনার কাজের মডিউল/i);
       if (expected) {
-        expect(screen.getByText('Module 7: Prescription Management')).toBeInTheDocument();
+        if (role === ROLES.DOCTOR) {
+          expect(screen.getByRole('link', { name: /প্রেসক্রিপশন খুলুন/i })).toBeInTheDocument();
+        } else {
+          expect(screen.getByRole('link', { name: /স্বাস্থ্য নথি খুলুন/i })).toBeInTheDocument();
+        }
       } else {
-        expect(screen.queryByText('Module 7: Prescription Management')).not.toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: /প্রেসক্রিপশন খুলুন/i })).not.toBeInTheDocument();
       }
       cleanup();
     }
