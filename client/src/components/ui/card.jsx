@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils';
 export function Card({ className, ...props }) {
   return (
     <div
-      className={cn('rounded-xl border border-slate-200 bg-white text-slate-900 shadow-sm', className)}
+      className={cn('rounded-2xl border border-emerald-100 bg-white text-slate-900 shadow-[0_6px_24px_rgba(6,95,70,0.06)]', className)}
       {...props}
     />
   );

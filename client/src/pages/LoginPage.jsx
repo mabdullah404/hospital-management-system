@@ -7,11 +7,13 @@ import { Alert } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
+import { useLanguage } from '@/context/LanguageContext';
 
 export function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const { t } = useLanguage();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -45,9 +47,9 @@ export function LoginPage() {
 
       <Card className="w-full max-w-md">
         <CardHeader>
-          <CardTitle>Sign in to MediCare HMS</CardTitle>
+          <CardTitle>{t('loginTitle')}</CardTitle>
           <CardDescription>
-            Enter your staff or patient credentials to start a secure session.
+            {t('loginDescription')}
           </CardDescription>
         </CardHeader>
 
@@ -56,7 +58,7 @@ export function LoginPage() {
             {error && <Alert tone="rose">{error}</Alert>}
 
             <div className="space-y-1.5">
-              <Label htmlFor="email">Email address</Label>
+              <Label htmlFor="email">{t('email')}</Label>
               <Input
                 id="email"
                 type="email"
@@ -69,7 +71,7 @@ export function LoginPage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="password">Password</Label>
+              <Label htmlFor="password">{t('password')}</Label>
               <Input
                 id="password"
                 type="password"
@@ -82,14 +84,14 @@ export function LoginPage() {
             </div>
 
             <Button type="submit" className="w-full" disabled={submitting}>
-              {submitting ? 'Signing in...' : 'Sign In'}
+              {submitting ? t('signingIn') : t('signIn')}
             </Button>
           </form>
 
           <p className="mt-5 text-center text-sm text-slate-600">
-            New patient?{' '}
+            {t('newPatient')}{' '}
             <Link to="/register" className="font-medium text-blue-600 hover:underline">
-              Create a patient account
+              {t('createPatient')}
             </Link>
           </p>
         </CardContent>

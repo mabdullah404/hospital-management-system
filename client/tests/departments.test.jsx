@@ -575,7 +575,7 @@ describe('Sprint 3 (S3-QA-02): Department Management Frontend QA', () => {
   it('G. enforces super_admin-only route access and sidebar visibility', async () => {
     expect(
       getSidebarItemsForRole(ROLES.SUPER_ADMIN).some(
-        (item) => item.label === 'Departments' && item.to === '/app/admin/departments' && item.implemented
+        (item) => item.label === 'বিভাগসমূহ' && item.to === '/app/admin/departments' && item.implemented
       )
     ).toBe(true);
 

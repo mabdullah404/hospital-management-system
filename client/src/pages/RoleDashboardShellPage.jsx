@@ -8,15 +8,26 @@ import { AppShell } from '@/components/layout/AppShell';
 import { Alert, Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { useLanguage } from '@/context/LanguageContext';
 
 export function RoleDashboardShellPage() {
   const { user } = useAuth();
+  const { t, language } = useLanguage();
   const [probeStatus, setProbeStatus] = useState({ loading: true, message: '', error: '' });
   const roleMeta = ROLE_META[user?.role] || {
     label: user?.role,
     probePath: '/protected/dashboard',
     description: 'Authenticated MediCare HMS workspace.',
   };
+  const roleLabelKeys = {
+    super_admin: 'roleSuperAdmin',
+    doctor: 'roleDoctor',
+    receptionist: 'roleReceptionist',
+    nurse: 'roleNurse',
+    accountant: 'roleAccountant',
+    patient: 'rolePatient',
+  };
+  const roleLabel = t(roleLabelKeys[user?.role]) || roleMeta.label;
 
   useEffect(() => {
     let active = true;
@@ -51,11 +62,32 @@ export function RoleDashboardShellPage() {
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
           <div>
             <h1 className="font-display text-2xl font-semibold text-slate-900">
-              {roleMeta.label} Workspace
+              {roleLabel} {language === 'bn' ? 'ওয়ার্কস্পেস' : 'Workspace'}
             </h1>
             <p className="mt-1 text-sm text-slate-600">{roleMeta.description}</p>
           </div>
-          <Badge tone="emerald">RBAC &amp; Cookie Auth Verified</Badge>
+          <Badge tone="emerald">নিরাপদ সেশন যাচাইকৃত</Badge>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {[
+            { label: 'আজকের অ্যাপয়েন্টমেন্ট', value: '২৪', icon: BarChart3, tone: 'bg-emerald-50 text-emerald-700' },
+            { label: 'নিবন্ধিত রোগী', value: '১,২৮৪', icon: Users, tone: 'bg-sky-50 text-sky-700' },
+            { label: 'চিকিৎসাধীন', value: '৩২', icon: BedDouble, tone: 'bg-amber-50 text-amber-700' },
+            { label: 'আজকের আয়', value: '৳ ৮৮,৫০০', icon: Receipt, tone: 'bg-violet-50 text-violet-700' },
+          ].map((item) => (
+            <Card key={item.label} className="border-emerald-100">
+              <CardContent className="flex items-center justify-between p-5">
+                <div>
+                  <p className="text-xs font-medium text-slate-500">{item.label}</p>
+                  <p className="mt-2 text-2xl font-bold text-slate-900">{item.value}</p>
+                </div>
+                <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${item.tone}`}>
+                  <item.icon className="h-5 w-5" />
+                </div>
+              </CardContent>
+            </Card>
+          ))}
         </div>
 
         <div className="grid gap-6 md:grid-cols-2">

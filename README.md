@@ -51,7 +51,8 @@ medicare-hms/
 ```bash
 cd server
 npm install
-# Copy server/.env.example to server/.env and set MONGO_URI + strong JWT_SECRET
+# Copy server/.env.example to server/.env and set MONGO_URI, JWT_SECRET,
+# SUPER_ADMIN_PASSWORD and SEED_DEFAULT_PASSWORD
 npm run seed   # Optional: seeds synthetic dummy accounts for all 6 roles
 npm run dev    # Starts Express API on http://localhost:5000
 npm test       # Runs Node test + Supertest + mongodb-memory-server suite
@@ -65,6 +66,38 @@ npm run dev    # Starts Vite SPA on http://localhost:5173 (proxies /api -> local
 npm test       # Runs Vitest + React Testing Library suite
 npm run build  # Builds production bundle into client/dist/
 ```
+
+---
+
+## Development Demo Accounts
+
+Demo accounts are synthetic and seeded only for local/development use. Before running `npm run seed`,
+set `SUPER_ADMIN_PASSWORD` and `SEED_DEFAULT_PASSWORD` in `server/.env`. They must be distinct, strong
+passwords. The seed stores only bcrypt hashes and never resets an existing account's password.
+
+The sole primary Super Admin is `mabdullah539629@gmail.com` and uses `SUPER_ADMIN_PASSWORD`.
+All non-admin demo accounts use `SEED_DEFAULT_PASSWORD`. No other Super Admin demo accounts are
+created by the seed.
+
+| ভূমিকা | Demo email |
+|---|---|
+| সুপার অ্যাডমিন | `mabdullah539629@gmail.com` |
+| ডাক্তার | `doctor@medicare.local` |
+| ডাক্তার | `farhana.cardiology@medicare.local` |
+| ডাক্তার | `mahmud.orthopedic@medicare.local` |
+| ডাক্তার | `tasnim.pediatrics@medicare.local` |
+| নার্স | `nurse@medicare.local` |
+| নার্স | `nusrat.nurse@medicare.local` |
+| রিসেপশনিস্ট | `receptionist@medicare.local` |
+| রিসেপশনিস্ট | `mehrin.reception@medicare.local` |
+| হিসাবরক্ষক | `accountant@medicare.local` |
+| হিসাবরক্ষক | `sakib.accountant@medicare.local` |
+| রোগী | `patient@medicare.local` |
+| রোগী | `saria.patient@medicare.local` |
+| রোগী | `imran.patient@medicare.local` |
+| রোগী | `nafisa.patient@medicare.local` |
+
+Seed scripts are idempotent and demo data is blocked when `NODE_ENV=production`.
 
 ---
 

@@ -297,13 +297,13 @@ describe('Module 2: Patient Management Frontend UI, Registration, Masking & RBAC
     expect(screen.getByText('Seasonal Asthma')).toBeInTheDocument();
     expect(screen.getByText(/^male$/i)).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText(/Phone number/i), {
+    fireEvent.change(screen.getByLabelText(/ফোন নম্বর/i), {
       target: { value: '+1-555-0999' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /Save Contact Profile/i }));
+    fireEvent.click(screen.getByRole('button', { name: /তথ্য সংরক্ষণ করুন/i }));
 
     await waitFor(() => {
-      expect(screen.getByText(/Your contact and emergency details have been saved/i)).toBeInTheDocument();
+      expect(screen.getByText(/আপনার যোগাযোগ ও জরুরি তথ্য সংরক্ষণ করা হয়েছে।/i)).toBeInTheDocument();
     });
   });
 

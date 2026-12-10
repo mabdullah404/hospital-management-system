@@ -448,7 +448,7 @@ describe('Sprint 6 (Module 6): Medical Records Frontend QA', () => {
     expect(await screen.findByText(/access denied/i)).toBeTruthy();
 
     const docNav = getSidebarItemsForRole(ROLES.DOCTOR);
-    expect(docNav.some((i) => i.label === 'Patient EMR' && i.to === '/app/emr' && i.implemented)).toBe(true);
+    expect(docNav.some((i) => i.label === 'চিকিৎসা নথি' && i.to === '/app/emr' && i.implemented)).toBe(true);
 
     await medicalRecordsApi.recordVitals({ patientId: 'p1', heartRate: 70 });
     await medicalRecordsApi.getPatientVitals('p1');

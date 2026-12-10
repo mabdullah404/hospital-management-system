@@ -53,13 +53,6 @@ export async function seedDevDoctors({ skipConnection = false } = {}) {
     }
 
     const existing = await DoctorProfile.findOne({ userId: doctorUser._id }).lean();
-    if (existing) {
-      if (!skipConnection) {
-        console.log('Doctor seed complete (inserted 0, skipped 1 existing record).');
-      }
-      return { insertedCount: 0, skippedCount: 1 };
-    }
-
     await DoctorProfile.findOneAndUpdate(
       { userId: doctorUser._id },
       {
@@ -79,10 +72,45 @@ export async function seedDevDoctors({ skipConnection = false } = {}) {
       { upsert: true, new: true }
     );
 
-    if (!skipConnection) {
-      console.log('Doctor seed complete (inserted 1, skipped 0 existing records).');
+    const DEMO_DOCTORS = [
+      { email: 'farhana.cardiology@medicare.local', code: 'CARD', specialization: 'Heart Failure Specialist', licenseNumber: 'BMDC-CARD-1002', qualification: 'MBBS, MD (Cardiology)', bio: 'Cardiology consultant focused on heart failure and preventive care.' },
+      { email: 'mahmud.orthopedic@medicare.local', code: 'ORTH', specialization: 'Orthopedic Surgeon', licenseNumber: 'BMDC-ORTH-1001', qualification: 'MBBS, FCPS (Orthopedics)', bio: 'Orthopedic surgeon providing joint, spine and trauma care.' },
+      { email: 'tasnim.pediatrics@medicare.local', code: 'PED', specialization: 'Pediatric Consultant', licenseNumber: 'BMDC-PED-1001', qualification: 'MBBS, MD (Pediatrics)', bio: 'Pediatric consultant for newborn, child and adolescent health.' },
+    ];
+    for (const demo of DEMO_DOCTORS) {
+      const doctor = await User.findOne({ email: demo.email, role: ROLES.DOCTOR }).lean();
+      const department = await Department.findOne({ code: demo.code }).lean();
+      if (!doctor || !department) continue;
+      await DoctorProfile.findOneAndUpdate(
+        { userId: doctor._id },
+        {
+          $setOnInsert: {
+            userId: doctor._id,
+            departmentId: department._id,
+            specialization: demo.specialization,
+            licenseNumber: demo.licenseNumber,
+            qualification: demo.qualification,
+            consultationServiceId: null,
+            slotDurationMinutes: 20,
+            weeklySchedule: DEFAULT_WEEKLY_SCHEDULE,
+            bio: demo.bio,
+            isActive: true,
+          },
+        },
+        { upsert: true, new: true }
+      );
     }
-    return { insertedCount: 1, skippedCount: 0 };
+
+    const summary = existing
+      ? { insertedCount: 0, skippedCount: 1 }
+      : { insertedCount: 1, skippedCount: 0 };
+
+    if (!skipConnection) {
+      console.log(
+        `Doctor seed complete (inserted ${summary.insertedCount}, skipped ${summary.skippedCount} existing records).`
+      );
+    }
+    return summary;
   } finally {
     if (!skipConnection) {
       await disconnectDB();

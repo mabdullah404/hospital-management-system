@@ -47,18 +47,18 @@ export async function seedDevPatients({ skipConnection = false } = {}) {
       dateOfBirth: new Date('1991-05-14T00:00:00.000Z'),
       gender: 'male',
       bloodGroup: 'O+',
-      phone: '+1-555-0142',
+      phone: '+8801711005001',
       email: 'patient@medicare.local',
       address: {
-        line1: '214 Cedar Park Ave',
-        city: 'Springfield',
-        state: 'IL',
-        postalCode: '62701',
+        line1: 'বাড়ি ১২, রোড ৪',
+        city: 'ধানমন্ডি',
+        state: 'ঢাকা',
+        postalCode: '১২০৯',
       },
       emergencyContact: {
-        name: 'Amina Hasan',
-        relationship: 'Spouse',
-        phone: '+1-555-0149',
+        name: 'আমিনা হাসান',
+        relationship: 'সঙ্গী',
+        phone: '+8801711005010',
       },
       allergies: [
         {
@@ -102,6 +102,93 @@ export async function seedDevPatients({ skipConnection = false } = {}) {
     },
   ];
 
+  const extraPatientUsers = await User.find({
+    email: {
+      $in: [
+        'saria.patient@medicare.local',
+        'imran.patient@medicare.local',
+        'nafisa.patient@medicare.local',
+      ],
+    },
+  }).lean();
+
+  const extraProfiles = [
+    {
+      mrn: 'MRN-2026-0003',
+      email: 'saria.patient@medicare.local',
+      firstName: 'সারিয়া',
+      lastName: 'আক্তার',
+      dateOfBirth: new Date('1995-03-18T00:00:00.000Z'),
+      gender: 'female',
+      bloodGroup: 'B+',
+      phone: '+8801711005002',
+      line1: 'বাড়ি ২২, রোড ৭',
+      city: 'উত্তরা',
+      state: 'ঢাকা',
+      postalCode: '১২৩০',
+      emergencyName: 'তানভির খান',
+      emergencyRelationship: 'ভাই',
+      emergencyPhone: '+8801711005020',
+    },
+    {
+      mrn: 'MRN-2026-0004',
+      email: 'imran.patient@medicare.local',
+      firstName: 'ইমরান',
+      lastName: 'হোসেন',
+      dateOfBirth: new Date('1983-07-09T00:00:00.000Z'),
+      gender: 'male',
+      bloodGroup: 'AB+',
+      phone: '+8801711005003',
+      line1: 'বাড়ি ৯, রোড ২',
+      city: 'চট্টগ্রাম',
+      state: 'চট্টগ্রাম',
+      postalCode: '৪০০০',
+      emergencyName: 'রুমানা হোসেন',
+      emergencyRelationship: 'স্ত্রী',
+      emergencyPhone: '+8801711005021',
+    },
+    {
+      mrn: 'MRN-2026-0005',
+      email: 'nafisa.patient@medicare.local',
+      firstName: 'নাফিসা',
+      lastName: 'ইসলাম',
+      dateOfBirth: new Date('2001-12-02T00:00:00.000Z'),
+      gender: 'female',
+      bloodGroup: 'A-',
+      phone: '+8801711005004',
+      line1: 'বাড়ি ৪১, রোড ১১',
+      city: 'সিলেট',
+      state: 'সিলেট',
+      postalCode: '৩১০০',
+      emergencyName: 'সাইফুল ইসলাম',
+      emergencyRelationship: 'পিতা',
+      emergencyPhone: '+8801711005022',
+    },
+  ];
+
+  for (const profile of extraProfiles) {
+    const user = extraPatientUsers.find((entry) => entry.email === profile.email);
+    if (!user) continue;
+    syntheticPatients.push({
+      mrn: profile.mrn,
+      userId: user._id,
+      firstName: profile.firstName,
+      lastName: profile.lastName,
+      dateOfBirth: profile.dateOfBirth,
+      gender: profile.gender,
+      bloodGroup: profile.bloodGroup,
+      phone: profile.phone,
+      email: profile.email,
+      address: { line1: profile.line1, city: profile.city, state: profile.state, postalCode: profile.postalCode },
+      emergencyContact: { name: profile.emergencyName, relationship: profile.emergencyRelationship, phone: profile.emergencyPhone },
+      allergies: [],
+      chronicConditions: [],
+      assignedClinicianIds: assignedClinicians,
+      registeredBy: fallbackActor._id,
+      isActive: true,
+    });
+  }
+
   let insertedCount = 0;
 
   for (const entry of syntheticPatients) {
@@ -124,7 +211,7 @@ export async function seedDevPatients({ skipConnection = false } = {}) {
   // Advance Counter cleanly so future API registrations start at MRN-2026-0003+
   await Counter.findOneAndUpdate(
     { key: 'MRN-2026' },
-    { $max: { seq: 2 } },
+    { $max: { seq: syntheticPatients.length } },
     { upsert: true, new: true }
   );
 

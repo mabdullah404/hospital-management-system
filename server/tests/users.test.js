@@ -13,6 +13,7 @@ import { createApp } from '../src/app.js';
 import { User } from '../src/models/User.js';
 import { AuditLog } from '../src/models/AuditLog.js';
 import { ROLES } from '../src/utils/constants.js';
+import { seedDevUsers } from '../src/seeds/seedUsers.js';
 
 let mongoServer;
 let app;
@@ -90,6 +91,7 @@ describe('Module 1: User and Staff Management CRUD & RBAC', () => {
       email: 'admin@medicare.local',
       role: ROLES.SUPER_ADMIN,
     });
+
     const adminAgent = await loginAs('admin@medicare.local');
 
     // Create Doctor
@@ -157,6 +159,70 @@ describe('Module 1: User and Staff Management CRUD & RBAC', () => {
 
     const auditEntries = await AuditLog.find({ action: { $in: ['USER_CREATED', 'USER_UPDATED'] } });
     assert.equal(auditEntries.length, 3);
+  });
+
+  it('seeds only the configured primary Super Admin, preserves its password, and grants admin dashboard access', async () => {
+    const previousPrimaryPassword = process.env.SUPER_ADMIN_PASSWORD;
+    const previousDemoPassword = process.env.SEED_DEFAULT_PASSWORD;
+    process.env.SUPER_ADMIN_PASSWORD = 'PrimaryTest#9274';
+    process.env.SEED_DEFAULT_PASSWORD = 'DemoTest#9274';
+
+    try {
+      await createSeededUser({
+        fullName: 'Legacy Demo Admin',
+        email: 'admin@medicare.local',
+        role: ROLES.SUPER_ADMIN,
+      });
+      await createSeededUser({
+        fullName: 'Legacy Demo Admin',
+        email: 'nabila.admin@medicare.local',
+        role: ROLES.SUPER_ADMIN,
+      });
+      const firstSeed = await seedDevUsers({ skipConnection: true });
+      const secondSeed = await seedDevUsers({ skipConnection: true });
+      assert.equal(firstSeed.primaryAdminCreated, true);
+      assert.equal(secondSeed.primaryAdminCreated, false);
+
+      const primaryAdmin = await User.findOne({
+        email: 'mabdullah539629@gmail.com',
+      }).select('+passwordHash');
+      assert.ok(primaryAdmin);
+      assert.equal(primaryAdmin.role, ROLES.SUPER_ADMIN);
+      assert.equal(primaryAdmin.isActive, true);
+      assert.equal(await bcrypt.compare('PrimaryTest#9274', primaryAdmin.passwordHash), true);
+      assert.equal(await User.countDocuments({ role: ROLES.SUPER_ADMIN, isActive: true }), 1);
+      assert.equal(
+        await User.countDocuments({
+          email: { $in: ['admin@medicare.local', 'nabila.admin@medicare.local'] },
+          isActive: false,
+        }),
+        2
+      );
+
+      const changedHash = await bcrypt.hash('ChangedPrimary#9274', 6);
+      await User.updateOne(
+        { _id: primaryAdmin._id },
+        { $set: { passwordHash: changedHash } }
+      );
+      await seedDevUsers({ skipConnection: true });
+
+      const agent = request.agent(app);
+      const login = await agent
+        .post('/api/v1/auth/login')
+        .send({ email: primaryAdmin.email, password: 'ChangedPrimary#9274' });
+      assert.equal(login.status, 200);
+      assert.equal(login.body.data.user.role, ROLES.SUPER_ADMIN);
+
+      const dashboardAccess = await agent.get('/api/v1/protected/admin');
+      assert.equal(dashboardAccess.status, 200);
+      assert.equal(dashboardAccess.body.data.role, ROLES.SUPER_ADMIN);
+      assert.equal((await agent.get('/api/v1/users')).status, 200);
+    } finally {
+      if (previousPrimaryPassword === undefined) delete process.env.SUPER_ADMIN_PASSWORD;
+      else process.env.SUPER_ADMIN_PASSWORD = previousPrimaryPassword;
+      if (previousDemoPassword === undefined) delete process.env.SEED_DEFAULT_PASSWORD;
+      else process.env.SEED_DEFAULT_PASSWORD = previousDemoPassword;
+    }
   });
 
   it('enforces role change session invalidation, soft deactivation/reactivation, and Last Super Admin guard', async () => {

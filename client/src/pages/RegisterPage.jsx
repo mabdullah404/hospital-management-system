@@ -7,10 +7,12 @@ import { Alert } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, Label } from '@/components/ui/input';
+import { useLanguage } from '@/context/LanguageContext';
 
 export function RegisterPage() {
   const { register } = useAuth();
   const navigate = useNavigate();
+  const { t } = useLanguage();
 
   const [form, setForm] = useState({
     fullName: '',
@@ -58,9 +60,9 @@ export function RegisterPage() {
 
       <Card className="w-full max-w-md">
         <CardHeader>
-          <CardTitle>Patient Portal Registration</CardTitle>
+          <CardTitle>{t('registerTitle')}</CardTitle>
           <CardDescription>
-            Creates a Patient role account protected by HTTP-only JWT cookies.
+            {t('registerInfo')}
           </CardDescription>
         </CardHeader>
 
@@ -69,7 +71,7 @@ export function RegisterPage() {
             {error && <Alert tone="rose">{error}</Alert>}
 
             <div className="space-y-1.5">
-              <Label htmlFor="fullName">Full Name</Label>
+              <Label htmlFor="fullName">{t('fullName')}</Label>
               <Input
                 id="fullName"
                 placeholder="Tariq Hasan"
@@ -80,7 +82,7 @@ export function RegisterPage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="email">Email Address</Label>
+              <Label htmlFor="email">{t('email')}</Label>
               <Input
                 id="email"
                 type="email"
@@ -93,7 +95,7 @@ export function RegisterPage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="phone">Phone Number (Optional)</Label>
+              <Label htmlFor="phone">{t('phone')}</Label>
               <Input
                 id="phone"
                 placeholder="+1-555-0199"
@@ -103,7 +105,7 @@ export function RegisterPage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="password">Password (min 8 chars, letters &amp; numbers)</Label>
+              <Label htmlFor="password">{t('passwordRule')}</Label>
               <Input
                 id="password"
                 type="password"
@@ -116,14 +118,14 @@ export function RegisterPage() {
             </div>
 
             <Button type="submit" className="w-full" disabled={submitting}>
-              {submitting ? 'Creating Account...' : 'Register Patient Account'}
+              {submitting ? t('creating') : t('registerAccount')}
             </Button>
           </form>
 
           <p className="mt-5 text-center text-sm text-slate-600">
-            Already registered?{' '}
+            {t('alreadyRegistered')}{' '}
             <Link to="/login" className="font-medium text-blue-600 hover:underline">
-              Sign in
+              {t('signIn')}
             </Link>
           </p>
         </CardContent>

@@ -449,11 +449,11 @@ describe('Sprint 7 (Stage 04 Frontend): Prescription Management QA', () => {
     const docSidebar = getSidebarItemsForRole(ROLES.DOCTOR);
     const patSidebar = getSidebarItemsForRole(ROLES.PATIENT);
     const nurseSidebar = getSidebarItemsForRole(ROLES.NURSE);
-    expect(docSidebar.find((i) => i.label === 'Prescriptions')?.to).toBe('/app/prescriptions');
-    expect(patSidebar.find((i) => i.label === 'Prescriptions')?.to).toBe(
+    expect(docSidebar.find((i) => i.label === 'প্রেসক্রিপশন')?.to).toBe('/app/prescriptions');
+    expect(patSidebar.find((i) => i.label === 'প্রেসক্রিপশন')?.to).toBe(
       '/app/patient/record#prescriptions'
     );
-    expect(nurseSidebar.some((i) => i.label === 'Prescriptions')).toBe(false);
+    expect(nurseSidebar.some((i) => i.label === 'প্রেসক্রিপশন')).toBe(false);
 
     // Module 7 Dashboard Card: ONLY Doctor and Patient
     for (const [role, path, expected] of [

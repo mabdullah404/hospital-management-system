@@ -1,18 +1,29 @@
 import { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { Activity, LogOut, Menu, ShieldCheck, X } from 'lucide-react';
+import { Activity, Bell, LogOut, Menu, Search, ShieldCheck, X } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { getSidebarItemsForRole, ROLE_META } from '@/utils/roles';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { useLanguage } from '@/context/LanguageContext';
 
 export function AppShell({ children }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { t } = useLanguage();
 
+  const roleLabelKeys = {
+    super_admin: 'roleSuperAdmin',
+    doctor: 'roleDoctor',
+    receptionist: 'roleReceptionist',
+    nurse: 'roleNurse',
+    accountant: 'roleAccountant',
+    patient: 'rolePatient',
+  };
   const roleMeta = ROLE_META[user?.role] || { label: user?.role };
+  const roleLabel = t(roleLabelKeys[user?.role]) || roleMeta.label;
   const navItems = getSidebarItemsForRole(user?.role);
 
   async function handleLogout() {
@@ -21,15 +32,15 @@ export function AppShell({ children }) {
   }
 
   const sidebarContent = (
-    <div className="flex h-full flex-col justify-between bg-white">
+    <div className="flex h-full flex-col justify-between bg-emerald-950 text-white">
       <div>
-        <div className="flex h-16 items-center gap-2.5 border-b border-slate-200 px-5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-600 text-white">
+        <div className="flex h-20 items-center gap-2.5 border-b border-emerald-900 px-5">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-400 text-emerald-950">
             <Activity className="h-5 w-5" />
           </div>
           <div>
-            <p className="font-display text-base font-bold text-slate-900">MediCare HMS</p>
-            <p className="text-xs text-slate-500">{roleMeta.label}</p>
+            <p className="font-display text-base font-bold text-white">{t('brand')}</p>
+            <p className="text-xs text-emerald-200">{roleLabel}</p>
           </div>
         </div>
 
@@ -42,17 +53,17 @@ export function AppShell({ children }) {
               onClick={() => setMobileOpen(false)}
               className={({ isActive }) =>
                 cn(
-                  'flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium transition-colors',
+                  'flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-colors',
                   isActive && item.implemented
-                    ? 'bg-blue-50 text-blue-700 border-l-4 border-blue-600'
-                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                    ? 'border-l-4 border-emerald-300 bg-emerald-800 text-white'
+                    : 'text-emerald-100 hover:bg-emerald-900 hover:text-white'
                 )
               }
             >
               <span>{item.label}</span>
               {!item.implemented && (
-                <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">
-                  Planned
+                <span className="rounded bg-emerald-900 px-1.5 py-0.5 text-[10px] text-emerald-200">
+                  পরিকল্পিত
                 </span>
               )}
             </NavLink>
@@ -60,10 +71,10 @@ export function AppShell({ children }) {
         </nav>
       </div>
 
-      <div className="border-t border-slate-200 p-4">
-        <Button variant="outline" className="w-full justify-start" onClick={handleLogout}>
-          <LogOut className="h-4 w-4 text-slate-500" />
-          Sign Out
+      <div className="border-t border-emerald-900 p-4">
+        <Button variant="ghost" className="w-full justify-start text-emerald-100 hover:bg-emerald-900 hover:text-white" onClick={handleLogout}>
+          <LogOut className="h-4 w-4" />
+          লগ আউট
         </Button>
       </div>
     </div>
@@ -72,7 +83,7 @@ export function AppShell({ children }) {
   return (
     <div className="min-h-screen bg-slate-50 lg:flex">
       {/* Desktop Sidebar */}
-      <aside className="hidden w-64 shrink-0 border-r border-slate-200 bg-white lg:block">
+      <aside className="hidden w-64 shrink-0 border-r border-emerald-900 bg-emerald-950 lg:block">
         {sidebarContent}
       </aside>
 
@@ -88,7 +99,7 @@ export function AppShell({ children }) {
               type="button"
               onClick={() => setMobileOpen(false)}
               className="absolute right-3 top-4 rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
-              aria-label="Close navigation"
+              aria-label={t('closeNavigation')}
             >
               <X className="h-5 w-5" />
             </button>
@@ -105,18 +116,25 @@ export function AppShell({ children }) {
               type="button"
               onClick={() => setMobileOpen(true)}
               className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-700 lg:hidden"
-              aria-label="Open navigation"
+              aria-label={t('openNavigation')}
             >
               <Menu className="h-5 w-5" />
             </button>
             <div className="hidden items-center gap-2 text-xs text-slate-500 sm:flex">
               <ShieldCheck className="h-4 w-4 text-blue-600" />
-              <span>HTTP-Only Cookie Session Active</span>
+              <span>{t('activeSession')}</span>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            <Badge tone="blue">{roleMeta.label}</Badge>
+          <div className="flex items-center gap-2 sm:gap-3">
+            <button type="button" className="hidden h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 sm:inline-flex" aria-label="খোঁজ করুন">
+              <Search className="h-4 w-4" />
+            </button>
+            <button type="button" className="relative h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 sm:inline-flex" aria-label="বিজ্ঞপ্তি">
+              <Bell className="h-4 w-4" />
+              <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-rose-500" />
+            </button>
+            <Badge tone="emerald">{roleLabel}</Badge>
             <Link
               to="/app/profile"
               className="text-right text-sm font-medium text-slate-800 hover:text-blue-600"

@@ -219,7 +219,7 @@ describe('Sprint 4 (S4-QA-02): Doctor Management Frontend QA', () => {
     expect(await screen.findByText(/access denied/i)).toBeTruthy();
 
     const adminNav = getSidebarItemsForRole(ROLES.SUPER_ADMIN);
-    expect(adminNav.some((item) => item.label === 'Doctors' && item.to === '/app/admin/doctors' && item.implemented)).toBe(true);
+    expect(adminNav.some((item) => item.label === 'ডাক্তারগণ' && item.to === '/app/admin/doctors' && item.implemented)).toBe(true);
   });
 
   it('C. renders Admin Doctor Management KPIs, table, filters, Create, Edit, Schedule, and Activate/Deactivate workflows', async () => {

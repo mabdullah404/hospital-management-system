@@ -20,6 +20,17 @@ function formatDate(iso) {
   });
 }
 
+function calculateAge(iso) {
+  if (!iso) return '—';
+  const dob = new Date(iso);
+  if (Number.isNaN(dob.getTime())) return '—';
+  const today = new Date();
+  let age = today.getFullYear() - dob.getFullYear();
+  const monthDiff = today.getMonth() - dob.getMonth();
+  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < dob.getDate())) age -= 1;
+  return `${age} বছর`;
+}
+
 export function MyPatientProfilePage() {
   const [patient, setPatient] = useState(null);
   const [emr, setEmr] = useState(null);
@@ -97,7 +108,7 @@ export function MyPatientProfilePage() {
         },
       });
       setPatient(res.data?.patient || patient);
-      setFeedback('Your contact and emergency details have been saved.');
+      setFeedback('আপনার যোগাযোগ ও জরুরি তথ্য সংরক্ষণ করা হয়েছে।');
     } catch (err) {
       setError(err.details?.[0]?.message || err.message);
     } finally {
@@ -110,18 +121,17 @@ export function MyPatientProfilePage() {
       <div className="space-y-6">
         <div>
           <h1 className="font-display text-2xl font-semibold text-slate-900">
-            My Health Record
+            আমার স্বাস্থ্য নথি
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Review your medical record number and keep your contact &amp; emergency details up to
-            date.
+            আপনার রোগী পরিচিতি, চিকিৎসা তথ্য এবং জরুরি যোগাযোগের তথ্য দেখুন।
           </p>
         </div>
 
         {loading && (
           <Card>
             <CardContent className="py-12 text-center text-sm text-slate-500">
-              Loading your health record...
+              স্বাস্থ্য নথি লোড হচ্ছে...
             </CardContent>
           </Card>
         )}
@@ -145,40 +155,44 @@ export function MyPatientProfilePage() {
                 <CardHeader>
                   <div className="flex items-center justify-between">
                     <CardTitle className="flex items-center gap-2 text-base">
-                      <HeartPulse className="h-4 w-4 text-blue-600" />
-                      Clinical Identity
+                      <HeartPulse className="h-4 w-4 text-emerald-700" />
+                      রোগীর পরিচয়
                     </CardTitle>
                     <Badge tone="blue" className="font-mono">
                       {patient.mrn}
                     </Badge>
                   </div>
-                  <CardDescription>Managed by hospital clinical staff</CardDescription>
+                  <CardDescription>হাসপাতাল চিকিৎসা দল দ্বারা পরিচালিত</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-2.5 text-sm">
                   <div className="flex justify-between border-b border-slate-100 pb-2">
-                    <span className="text-slate-500">Patient</span>
+                    <span className="text-slate-500">রোগী</span>
                     <span className="font-medium text-slate-900">
                       {patient.firstName} {patient.lastName}
                     </span>
                   </div>
                   <div className="flex justify-between border-b border-slate-100 pb-2">
-                    <span className="text-slate-500">DOB</span>
+                    <span className="text-slate-500">জন্ম তারিখ</span>
                     <span className="text-slate-900">{formatDate(patient.dateOfBirth)}</span>
                   </div>
                   <div className="flex justify-between border-b border-slate-100 pb-2">
-                    <span className="text-slate-500">Gender</span>
+                    <span className="text-slate-500">বয়স</span>
+                    <span className="text-slate-900">{calculateAge(patient.dateOfBirth)}</span>
+                  </div>
+                  <div className="flex justify-between border-b border-slate-100 pb-2">
+                    <span className="text-slate-500">লিঙ্গ</span>
                     <span className="capitalize text-slate-900">
                       {String(patient.gender || '—').replace(/_/g, ' ')}
                     </span>
                   </div>
                   <div className="flex justify-between border-b border-slate-100 pb-2">
-                    <span className="text-slate-500">Blood Group</span>
+                    <span className="text-slate-500">রক্তের গ্রুপ</span>
                     <Badge tone="slate">{patient.bloodGroup || 'Unknown'}</Badge>
                   </div>
                   <div>
-                    <p className="mb-1 text-xs font-semibold uppercase text-slate-500">Allergies</p>
+                    <p className="mb-1 text-xs font-semibold text-slate-500">অ্যালার্জি</p>
                     {(patient.allergies || []).length === 0 ? (
-                      <p className="text-xs text-slate-500">None recorded</p>
+                      <p className="text-xs text-slate-500">কোনো তথ্য নেই</p>
                     ) : (
                       <div className="flex flex-wrap gap-1.5">
                         {patient.allergies.map((a, idx) => (
@@ -191,10 +205,10 @@ export function MyPatientProfilePage() {
                   </div>
                   <div className="border-t border-slate-100 pt-2">
                     <p className="mb-1 text-xs font-semibold uppercase text-slate-500">
-                      Chronic Conditions
+                      দীর্ঘমেয়াদি রোগ
                     </p>
                     {(patient.chronicConditions || []).length === 0 ? (
-                      <p className="text-xs text-slate-500">None recorded</p>
+                      <p className="text-xs text-slate-500">কোনো তথ্য নেই</p>
                     ) : (
                       <div className="flex flex-wrap gap-1.5">
                         {patient.chronicConditions.map((condition, idx) => (
@@ -211,19 +225,20 @@ export function MyPatientProfilePage() {
               <Card className="lg:col-span-2">
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2 text-base">
-                    <Phone className="h-4 w-4 text-blue-600" />
-                    Update Contact &amp; Emergency Details
+                    <Phone className="h-4 w-4 text-emerald-700" />
+                    যোগাযোগ ও জরুরি তথ্য
                   </CardTitle>
                   <CardDescription>
-                    Only phone, residential address, and emergency contact may be edited here.
+                    ফোন, ঠিকানা এবং জরুরি যোগাযোগের তথ্য আপডেট করুন।
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
                   <form onSubmit={handleSave} className="space-y-4">
                     <div className="space-y-1.5">
-                      <Label htmlFor="self-phone">Phone number</Label>
+                      <Label htmlFor="self-phone">ফোন নম্বর</Label>
                       <Input
                         id="self-phone"
+                        aria-label="ফোন নম্বর"
                         required
                         value={contactForm.phone}
                         onChange={(e) =>
@@ -234,7 +249,7 @@ export function MyPatientProfilePage() {
 
                     <div className="grid gap-3 sm:grid-cols-2">
                       <div className="space-y-1.5 sm:col-span-2">
-                        <Label htmlFor="self-line1">Address line</Label>
+                        <Label htmlFor="self-line1">বাড়ি/রোড</Label>
                         <Input
                           id="self-line1"
                           value={contactForm.line1}
@@ -244,7 +259,7 @@ export function MyPatientProfilePage() {
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor="self-city">City</Label>
+                        <Label htmlFor="self-city">এলাকা/শহর</Label>
                         <Input
                           id="self-city"
                           value={contactForm.city}
@@ -255,7 +270,7 @@ export function MyPatientProfilePage() {
                       </div>
                       <div className="grid grid-cols-2 gap-3">
                         <div className="space-y-1.5">
-                          <Label htmlFor="self-state">State</Label>
+                          <Label htmlFor="self-state">জেলা</Label>
                           <Input
                             id="self-state"
                             value={contactForm.state}
@@ -265,7 +280,7 @@ export function MyPatientProfilePage() {
                           />
                         </div>
                         <div className="space-y-1.5">
-                          <Label htmlFor="self-postal">Postal code</Label>
+                          <Label htmlFor="self-postal">পোস্টাল কোড</Label>
                           <Input
                             id="self-postal"
                             value={contactForm.postalCode}
@@ -279,7 +294,7 @@ export function MyPatientProfilePage() {
 
                     <div className="grid gap-3 border-t border-slate-100 pt-3 sm:grid-cols-3">
                       <div className="space-y-1.5">
-                        <Label htmlFor="self-em-name">Emergency contact</Label>
+                        <Label htmlFor="self-em-name">জরুরি যোগাযোগের নাম</Label>
                         <Input
                           id="self-em-name"
                           value={contactForm.emergencyName}
@@ -289,7 +304,7 @@ export function MyPatientProfilePage() {
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor="self-em-rel">Relationship</Label>
+                        <Label htmlFor="self-em-rel">সম্পর্ক</Label>
                         <Input
                           id="self-em-rel"
                           value={contactForm.emergencyRelationship}
@@ -302,7 +317,7 @@ export function MyPatientProfilePage() {
                         />
                       </div>
                       <div className="space-y-1.5">
-                        <Label htmlFor="self-em-phone">Emergency phone</Label>
+                        <Label htmlFor="self-em-phone">জরুরি ফোন</Label>
                         <Input
                           id="self-em-phone"
                           value={contactForm.emergencyPhone}
@@ -316,7 +331,7 @@ export function MyPatientProfilePage() {
                     <div className="flex justify-end">
                       <Button type="submit" disabled={submitting}>
                         <Save className="h-4 w-4" />
-                        {submitting ? 'Saving...' : 'Save Contact Profile'}
+                        {submitting ? 'সংরক্ষণ হচ্ছে...' : 'তথ্য সংরক্ষণ করুন'}
                       </Button>
                     </div>
                   </form>
