@@ -420,7 +420,7 @@ describe('Sprint 7 (Stage 04 Frontend): Prescription Management QA', () => {
     expect(screen.queryByRole('button', { name: /Edit Draft/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Finalize/i })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Save Contact Profile/i }));
+    fireEvent.click(screen.getByRole('button', { name: /তথ্য সংরক্ষণ করুন/i }));
     await waitFor(() => expect(profileUpdated).toBe(true));
     expect(consoleErrorSpy).not.toHaveBeenCalled();
   });

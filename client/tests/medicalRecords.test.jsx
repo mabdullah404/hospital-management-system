@@ -430,7 +430,7 @@ describe('Sprint 6 (Module 6): Medical Records Frontend QA', () => {
     // Draft encounter never rendered
     expect(screen.queryByText('ENC-2026-0098')).toBeNull();
     expect(screen.queryByText(/HIDDEN_DRAFT_DIAGNOSIS/i)).toBeNull();
-    expect(screen.getByRole('button', { name: /save contact profile/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /তথ্য সংরক্ষণ করুন/i })).toBeTruthy();
   });
 
   it('D. restricts /app/emr to Doctor role and exposes medicalRecordsApi service methods', async () => {

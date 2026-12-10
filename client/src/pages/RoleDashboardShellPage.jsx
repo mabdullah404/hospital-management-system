@@ -69,26 +69,9 @@ export function RoleDashboardShellPage() {
           <Badge tone="emerald">নিরাপদ সেশন যাচাইকৃত</Badge>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {[
-            { label: 'আজকের অ্যাপয়েন্টমেন্ট', value: '২৪', icon: BarChart3, tone: 'bg-emerald-50 text-emerald-700' },
-            { label: 'নিবন্ধিত রোগী', value: '১,২৮৪', icon: Users, tone: 'bg-sky-50 text-sky-700' },
-            { label: 'চিকিৎসাধীন', value: '৩২', icon: BedDouble, tone: 'bg-amber-50 text-amber-700' },
-            { label: 'আজকের আয়', value: '৳ ৮৮,৫০০', icon: Receipt, tone: 'bg-violet-50 text-violet-700' },
-          ].map((item) => (
-            <Card key={item.label} className="border-emerald-100">
-              <CardContent className="flex items-center justify-between p-5">
-                <div>
-                  <p className="text-xs font-medium text-slate-500">{item.label}</p>
-                  <p className="mt-2 text-2xl font-bold text-slate-900">{item.value}</p>
-                </div>
-                <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${item.tone}`}>
-                  <item.icon className="h-5 w-5" />
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+        <Alert tone="amber">
+          এটি ডেমো/স্টেজিং পরিবেশ। এখানে কোনো লাইভ আর্থিক বা ক্লিনিক্যাল KPI দেখানো হয় না; নমুনা রেকর্ডগুলো কৃত্রিম এবং বাস্তব হাসপাতালের পরিসংখ্যান নয়।
+        </Alert>
 
         <div className="grid gap-6 md:grid-cols-2">
           <Card>

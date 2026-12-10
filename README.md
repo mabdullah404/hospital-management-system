@@ -53,7 +53,7 @@ cd server
 npm install
 # Copy server/.env.example to server/.env and set MONGO_URI, JWT_SECRET,
 # SUPER_ADMIN_PASSWORD and SEED_DEFAULT_PASSWORD
-npm run seed   # Optional: seeds synthetic dummy accounts for all 6 roles
+npm run seed:demo # Optional: idempotently seeds synthetic accounts and related demo records
 npm run dev    # Starts Express API on http://localhost:5000
 npm test       # Runs Node test + Supertest + mongodb-memory-server suite
 ```
@@ -71,7 +71,7 @@ npm run build  # Builds production bundle into client/dist/
 
 ## Development Demo Accounts
 
-Demo accounts are synthetic and seeded only for local/development use. Before running `npm run seed`,
+Demo accounts are synthetic and seeded only for local/development use. Before running `npm run seed:demo`,
 set `SUPER_ADMIN_PASSWORD` and `SEED_DEFAULT_PASSWORD` in `server/.env`. They must be distinct, strong
 passwords. The seed stores only bcrypt hashes and never resets an existing account's password.
 
@@ -97,7 +97,15 @@ created by the seed.
 | রোগী | `imran.patient@medicare.local` |
 | রোগী | `nafisa.patient@medicare.local` |
 
-Seed scripts are idempotent and demo data is blocked when `NODE_ENV=production`.
+`npm run seed:demo` seeds synthetic accounts, profiles, appointments, prescriptions, lab results,
+an admission, an invoice and its payment. Seed scripts are idempotent and are blocked when
+`NODE_ENV=production`. Do not use demo records as clinical or financial information.
+
+Production Super Admin accounts are provisioned manually, never at startup. In a trusted operator
+environment, set the required production configuration (`NODE_ENV`, `MONGO_URI`, `JWT_SECRET`,
+`CLIENT_URL`, and `GEMINI_API_KEY`) plus `SUPER_ADMIN_EMAIL` and `SUPER_ADMIN_PASSWORD`, then run
+`npm run provision:super-admin` from `server/`. The command hashes the password, creates only a
+missing `super_admin`, and leaves existing credentials unchanged.
 
 ---
 

@@ -7,7 +7,7 @@ async function startServer() {
   await connectDB(env.mongoUri);
 
   const app = createApp();
-  const server = app.listen(env.port, () => {
+  const server = app.listen(env.port, '0.0.0.0', () => {
     console.log(`MediCare HMS API listening on port ${env.port} (${env.nodeEnv})`);
   });
 

@@ -12,6 +12,8 @@
     "seed:departments": "node src/seeds/seedDepartments.js",
     "seed:doctors": "node src/seeds/seedDoctors.js",
     "seed:appointments": "node src/seeds/seedAppointments.js",
+    "seed:demo": "node src/seeds/seedDemo.js",
+    "provision:super-admin": "node src/seeds/provisionSuperAdmin.js",
     "test": "node --test tests/**/*.test.js"
   },
   "dependencies": {
