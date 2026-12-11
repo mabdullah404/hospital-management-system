@@ -113,7 +113,8 @@ describe('Module 1: User and Staff Management CRUD & RBAC', () => {
       password: 'Password123',
       role: ROLES.SUPER_ADMIN,
     });
-    assert.equal(additionalAdminRes.status, 409);
+    assert.equal(additionalAdminRes.status, 201);
+    assert.equal(additionalAdminRes.body.data.user.role, ROLES.SUPER_ADMIN);
 
     // Duplicate email rejected
     const dupRes = await adminAgent.post('/api/v1/users').send({
@@ -141,7 +142,7 @@ describe('Module 1: User and Staff Management CRUD & RBAC', () => {
     const pagedRes = await adminAgent.get('/api/v1/users?page=1&limit=2');
     assert.equal(pagedRes.status, 200);
     assert.equal(pagedRes.body.data.users.length, 2);
-    assert.equal(pagedRes.body.meta.total, 3);
+    assert.equal(pagedRes.body.meta.total, 4);
     assert.equal(pagedRes.body.meta.totalPages, 2);
 
     // Get by ID + invalid ID handling
@@ -166,7 +167,7 @@ describe('Module 1: User and Staff Management CRUD & RBAC', () => {
     assert.equal(patchRes.body.data.user.fullName, 'Dr. Ayesha Rahman MD');
 
     const auditEntries = await AuditLog.find({ action: { $in: ['USER_CREATED', 'USER_UPDATED'] } });
-    assert.equal(auditEntries.length, 3);
+    assert.equal(auditEntries.length, 4);
   });
 
   it('seeds only the configured primary Super Admin, preserves its password, and grants admin dashboard access', async () => {

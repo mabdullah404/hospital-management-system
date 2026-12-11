@@ -592,7 +592,7 @@ export function StaffManagementPage() {
                 value={formState.role}
                 onChange={(e) => setFormState((p) => ({ ...p, role: e.target.value }))}
               >
-                {ROLE_ASSIGNMENT_OPTIONS.map((opt) => (
+                {ROLE_OPTIONS.filter((opt) => opt.value !== ROLES.PATIENT).map((opt) => (
                   <option key={opt.value} value={opt.value}>
                     {opt.label}
                   </option>

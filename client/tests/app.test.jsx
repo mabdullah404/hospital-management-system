@@ -229,11 +229,14 @@ describe('MediCare HMS Frontend Auth, RBAC Routing & Responsive UI', () => {
       expect(screen.getAllByText('Dr. Ayesha Rahman').length).toBeGreaterThan(0);
     });
 
-    // Open Add Staff modal and verify Escape key closes it cleanly
+    // Open Add Staff modal and verify Super Admin can create staff/admin roles and Escape closes cleanly
     fireEvent.click(screen.getByRole('button', { name: /কর্মী বা ব্যবহারকারী যোগ করুন/i }));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(
       within(screen.getByLabelText('ভূমিকা')).queryByRole('option', { name: 'সুপার অ্যাডমিন' })
+    ).not.toBeNull();
+    expect(
+      within(screen.getByLabelText('ভূমিকা')).queryByRole('option', { name: 'রোগী' })
     ).toBeNull();
 
     fireEvent.keyDown(window, { key: 'Escape' });

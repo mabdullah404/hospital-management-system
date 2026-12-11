@@ -79,9 +79,6 @@ export async function getUserById(userId) {
  */
 export async function createUser(payload, actorId, ipAddress = null) {
   const normalizedEmail = payload.email.trim().toLowerCase();
-  if (payload.role === ROLES.SUPER_ADMIN) {
-    throw new ConflictError('The primary Super Admin account is provisioned separately.');
-  }
   const existing = await User.findOne({ email: normalizedEmail }).lean();
 
   if (existing) {
