@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Activity, CircleHelp, Home, LayoutDashboard, LogOut, Menu, ShieldCheck, User, X } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { getRoleHomePath, getSidebarItemsForRole, ROLE_META } from '@/utils/roles';
@@ -14,6 +14,24 @@ export function AppShell({ children }) {
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const { t } = useLanguage();
+
+  useEffect(() => {
+    if (!mobileOpen) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') {
+        setMobileOpen(false);
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [mobileOpen]);
 
   const roleLabelKeys = {
     super_admin: 'roleSuperAdmin',
@@ -40,19 +58,18 @@ export function AppShell({ children }) {
   }
 
   const sidebarContent = (
-    <div className="flex h-full flex-col justify-between bg-emerald-950 text-white">
-      <div>
-        <div className="flex h-20 items-center gap-2.5 border-b border-emerald-900 px-5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-400 text-emerald-950">
-            <Activity className="h-5 w-5" />
-          </div>
-          <div>
-            <p className="font-display text-base font-bold text-white">{t('brand')}</p>
-            <p className="text-xs text-emerald-200">{roleLabel}</p>
-          </div>
+    <div className="flex h-full flex-col overflow-hidden bg-emerald-950 text-white">
+      <div className="flex h-20 shrink-0 items-center gap-2.5 border-b border-emerald-900 px-5">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-400 text-emerald-950">
+          <Activity className="h-5 w-5" />
         </div>
+        <div className="min-w-0">
+          <p className="truncate font-display text-base font-bold text-white">{t('brand')}</p>
+          <p className="truncate text-xs text-emerald-200">{roleLabel}</p>
+        </div>
+      </div>
 
-        <nav className="space-y-1 p-3">
+      <nav aria-label="সাইডবার নেভিগেশন" className="min-h-0 flex-1 space-y-1 overflow-y-auto p-3">
           {navItems.map((item) => {
             const [itemPath, itemHash] = String(item.to || '').split('#');
             const hasHash = Boolean(itemHash);
@@ -66,25 +83,26 @@ export function AppShell({ children }) {
               location.pathname === '/app/patient/record' &&
               Boolean(location.hash);
 
+            const active = hasHash
+              ? hashMatches
+              : baseRecordWithActiveHash
+                ? false
+                : item.exact
+                  ? location.pathname === itemPath
+                  : location.pathname === itemPath || location.pathname.startsWith(`${itemPath}/`);
+
             return (
-              <NavLink
+              <Link
                 key={item.label}
                 to={item.to}
-                end={Boolean(item.exact)}
+                aria-current={active && item.implemented ? 'page' : undefined}
                 onClick={() => setMobileOpen(false)}
-                className={({ isActive }) => {
-                  const active = hasHash
-                    ? hashMatches
-                    : baseRecordWithActiveHash
-                      ? false
-                      : isActive;
-                  return cn(
-                    'flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-colors',
-                    active && item.implemented
-                      ? 'border-l-4 border-emerald-300 bg-emerald-800 text-white'
-                      : 'text-emerald-100 hover:bg-emerald-900 hover:text-white'
-                  );
-                }}
+                className={cn(
+                  'flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-colors',
+                  active && item.implemented
+                    ? 'border-l-4 border-emerald-300 bg-emerald-800 text-white'
+                    : 'text-emerald-100 hover:bg-emerald-900 hover:text-white'
+                )}
               >
                 <span>{item.label}</span>
                 {!item.implemented && (
@@ -92,13 +110,12 @@ export function AppShell({ children }) {
                     পরিকল্পিত
                   </span>
                 )}
-              </NavLink>
+              </Link>
             );
           })}
         </nav>
-      </div>
 
-      <div className="border-t border-emerald-900 p-4">
+      <div className="shrink-0 border-t border-emerald-900 p-4">
         <Button variant="ghost" className="w-full justify-start text-emerald-100 hover:bg-emerald-900 hover:text-white" onClick={handleLogout}>
           <LogOut className="h-4 w-4" />
           লগ আউট
@@ -110,22 +127,27 @@ export function AppShell({ children }) {
   return (
     <div className="min-h-screen bg-slate-50 lg:flex">
       {/* Desktop Sidebar */}
-      <aside className="hidden w-64 shrink-0 border-r border-emerald-900 bg-emerald-950 lg:block">
+      <aside className="hidden w-64 shrink-0 border-r border-emerald-900 bg-emerald-950 lg:sticky lg:top-0 lg:block lg:h-screen">
         {sidebarContent}
       </aside>
 
       {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
+        <div
+          className="fixed inset-0 z-50 flex lg:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="মোবাইল নেভিগেশন মেনু"
+        >
           <div
-            className="fixed inset-0 bg-slate-900/40"
+            className="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px]"
             onClick={() => setMobileOpen(false)}
           />
-          <div className="relative z-10 w-72 border-r border-slate-200 bg-white shadow-xl">
+          <div className="relative z-10 h-full w-72 max-w-[85vw] border-r border-emerald-900 bg-emerald-950 shadow-2xl">
             <button
               type="button"
               onClick={() => setMobileOpen(false)}
-              className="absolute right-3 top-4 rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+              className="absolute right-3 top-5 rounded-lg p-1.5 text-emerald-100 hover:bg-emerald-900 hover:text-white"
               aria-label={t('closeNavigation')}
             >
               <X className="h-5 w-5" />
@@ -136,13 +158,13 @@ export function AppShell({ children }) {
       )}
 
       {/* Main Content Area */}
-      <div className="flex flex-1 flex-col">
-        <header className="flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4 lg:px-8">
-          <div className="flex items-center gap-3">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-3 backdrop-blur-sm sm:px-4 lg:px-8">
+          <div className="flex items-center gap-2 sm:gap-3">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-700 lg:hidden"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 lg:hidden"
               aria-label={t('openNavigation')}
             >
               <Menu className="h-5 w-5" />
@@ -153,32 +175,36 @@ export function AppShell({ children }) {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-3">
             <Link
               to="/"
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-emerald-100 px-3 text-sm font-medium text-emerald-800 hover:bg-emerald-50"
+              aria-label="হোম"
+              className="inline-flex h-9 w-9 items-center justify-center gap-1.5 rounded-lg border border-emerald-100 text-sm font-medium text-emerald-800 hover:bg-emerald-50 sm:w-auto sm:px-3"
             >
               <Home className="h-4 w-4" />
               <span className="hidden sm:inline">হোম</span>
             </Link>
             <Link
               to={getRoleHomePath(user?.role)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-emerald-100 px-3 text-sm font-medium text-emerald-800 hover:bg-emerald-50"
+              aria-label="ড্যাশবোর্ড"
+              className="inline-flex h-9 w-9 items-center justify-center gap-1.5 rounded-lg border border-emerald-100 text-sm font-medium text-emerald-800 hover:bg-emerald-50 md:w-auto md:px-3"
             >
               <LayoutDashboard className="h-4 w-4" />
               <span className="hidden md:inline">ড্যাশবোর্ড</span>
             </Link>
             <Link
               to="/app/help"
-              className="inline-flex h-9 items-center gap-2 rounded-lg border border-emerald-100 px-3 text-sm text-emerald-800 hover:bg-emerald-50"
+              aria-label="সহায়তা"
+              className="inline-flex h-9 w-9 items-center justify-center gap-2 rounded-lg border border-emerald-100 text-sm text-emerald-800 hover:bg-emerald-50 sm:w-auto sm:px-3"
             >
               <CircleHelp className="h-4 w-4" />
               <span className="hidden sm:inline">সহায়তা</span>
             </Link>
-            <Badge tone="emerald">{roleLabel}</Badge>
+            <Badge tone="emerald" className="hidden sm:inline-flex">{roleLabel}</Badge>
             <Link
               to="/app/profile"
-              className="flex items-center gap-2 rounded-lg px-2 py-1 text-right text-sm font-medium text-slate-800 hover:bg-emerald-50 hover:text-emerald-700"
+              aria-label="আমার প্রোফাইল"
+              className="flex items-center gap-2 rounded-lg px-1.5 py-1 text-right text-sm font-medium text-slate-800 hover:bg-emerald-50 hover:text-emerald-700 sm:px-2"
             >
               {user?.avatarUrl ? (
                 <img
