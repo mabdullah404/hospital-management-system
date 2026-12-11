@@ -242,4 +242,70 @@ describe('Sprint 11 (Module 11 Frontend QA): Bed & Admission Management', () => 
     fireEvent.click(screen.getByRole('button', { name: /calculate bed stay/i }));
     expect(screen.getByLabelText(/^qty$/i).value).toBe('3');
   });
+
+  it('D. WardsAndBedsPage shows field-specific validation in modal and creates Ward with active bed_charge service', async () => {
+    const wards = [];
+    const bedServices = [
+      {
+        id: 'svc-icu-1',
+        code: 'BED-ICU-DAY',
+        name: 'ICU Daily Bed Charge',
+        unitPrice: { amountMinor: 50000, currencyCode: 'USD' },
+      },
+    ];
+
+    globalThis.fetch = vi.fn(async (url, init = {}) => {
+      const path = String(url);
+      const method = (init.method || 'GET').toUpperCase();
+      if (path.includes('/auth/me')) {
+        return jsonResponse(200, {
+          success: true,
+          data: { user: { id: 'u-admin', fullName: 'Super Admin', role: ROLES.SUPER_ADMIN } },
+        });
+      }
+      if (path.includes('/wards/beds') && method === 'GET') {
+        return jsonResponse(200, { success: true, data: { wards } });
+      }
+      if (path.includes('/services')) {
+        return jsonResponse(200, { success: true, data: { services: bedServices } });
+      }
+      if (path.endsWith('/wards') && method === 'POST') {
+        const body = JSON.parse(init.body);
+        const created = {
+          id: 'w-new-1',
+          code: body.code,
+          name: body.name,
+          wardType: body.wardType,
+          floor: body.floor,
+          dailyRateService: bedServices[0],
+          beds: [],
+        };
+        wards.push(created);
+        return jsonResponse(201, { success: true, data: { ward: created } });
+      }
+      return jsonResponse(404, { success: false, message: 'Not found' });
+    });
+
+    renderRoutes('/app/wards');
+    await waitFor(() => expect(screen.getByText('No wards configured.')).toBeTruthy());
+
+    fireEvent.click(screen.getByRole('button', { name: /add ward/i }));
+    const dialog = await screen.findByRole('dialog');
+
+    // Fill code & select service, leave Ward Name whitespace-only -> specific Ward Name error inside modal
+    fireEvent.change(within(dialog).getByLabelText(/ward code/i), { target: { value: 'WARD-GEN-2' } });
+    fireEvent.change(within(dialog).getByLabelText(/daily rate service/i), { target: { value: 'svc-icu-1' } });
+    fireEvent.change(within(dialog).getByLabelText(/ward name/i), { target: { value: '   ' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: /create ward/i }));
+    expect(await within(dialog).findByText('Ward name must be at least 2 characters.')).toBeTruthy();
+
+    // Fill valid Ward Name & submit -> Ward created and shown in list
+    fireEvent.change(within(dialog).getByLabelText(/ward name/i), { target: { value: 'General WARD B' } });
+    fireEvent.change(within(dialog).getByLabelText(/ward type/i), { target: { value: 'ICU' } });
+    fireEvent.change(within(dialog).getByLabelText(/floor/i), { target: { value: '1st Floor' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: /create ward/i }));
+
+    await waitFor(() => expect(screen.getByText('General WARD B')).toBeTruthy());
+    expect(screen.getByText('(WARD-GEN-2)')).toBeTruthy();
+  });
 });

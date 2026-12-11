@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { BedDouble, Plus } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { serviceCatalogApi } from '@/services/serviceCatalogApi';
@@ -44,6 +45,7 @@ export function WardsAndBedsPage() {
   });
   const [bedModalWard, setBedModalWard] = useState(null);
   const [bedNumber, setBedNumber] = useState('');
+  const [modalError, setModalError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const loadBoard = useCallback(async () => {
@@ -77,15 +79,29 @@ export function WardsAndBedsPage() {
     event.preventDefault();
     if (submitting) return;
     setError('');
-    if (!wardForm.name.trim() || !wardForm.dailyRateServiceId) {
-      setError('Ward name and daily bed-charge service are required.');
+    setModalError('');
+
+    const trimmedCode = wardForm.code.trim().toUpperCase();
+    const trimmedName = wardForm.name.trim();
+
+    if (!editingWard && trimmedCode.length < 2) {
+      setModalError('Ward code must be at least 2 characters.');
       return;
     }
+    if (trimmedName.length < 2) {
+      setModalError('Ward name must be at least 2 characters.');
+      return;
+    }
+    if (!wardForm.dailyRateServiceId) {
+      setModalError('Daily bed-charge service is required.');
+      return;
+    }
+
     setSubmitting(true);
     try {
       if (editingWard) {
         await wardApi.updateWard(editingWard.id, {
-          name: wardForm.name.trim(),
+          name: trimmedName,
           wardType: wardForm.wardType,
           floor: wardForm.floor.trim(),
           dailyRateServiceId: wardForm.dailyRateServiceId,
@@ -93,19 +109,20 @@ export function WardsAndBedsPage() {
         setFeedback(`Updated ward ${editingWard.code}.`);
       } else {
         await wardApi.createWard({
-          code: wardForm.code.trim().toUpperCase(),
-          name: wardForm.name.trim(),
+          code: trimmedCode,
+          name: trimmedName,
           wardType: wardForm.wardType,
           floor: wardForm.floor.trim(),
           dailyRateServiceId: wardForm.dailyRateServiceId,
         });
-        setFeedback(`Created ward ${wardForm.code.trim().toUpperCase()}.`);
+        setFeedback(`Created ward ${trimmedCode}.`);
       }
       setWardModalOpen(false);
       setEditingWard(null);
+      setModalError('');
       loadBoard();
     } catch (err) {
-      setError(err.details?.[0]?.message || err.message || 'Failed to save ward.');
+      setModalError(err.details?.[0]?.message || err.message || 'Failed to save ward.');
     } finally {
       setSubmitting(false);
     }
@@ -115,8 +132,9 @@ export function WardsAndBedsPage() {
     event.preventDefault();
     if (submitting || !bedModalWard) return;
     setError('');
+    setModalError('');
     if (!bedNumber.trim()) {
-      setError('Bed number is required.');
+      setModalError('Bed number is required.');
       return;
     }
     setSubmitting(true);
@@ -125,9 +143,10 @@ export function WardsAndBedsPage() {
       setFeedback(`Added bed ${bedNumber.trim()} to ${bedModalWard.code}.`);
       setBedModalWard(null);
       setBedNumber('');
+      setModalError('');
       loadBoard();
     } catch (err) {
-      setError(err.details?.[0]?.message || err.message || 'Failed to add bed.');
+      setModalError(err.details?.[0]?.message || err.message || 'Failed to add bed.');
     } finally {
       setSubmitting(false);
     }
@@ -174,6 +193,7 @@ export function WardsAndBedsPage() {
               <Button
                 onClick={() => {
                   setEditingWard(null);
+                  setModalError('');
                   setWardForm({
                     code: '',
                     name: '',
@@ -302,10 +322,15 @@ export function WardsAndBedsPage() {
 
         <Modal
           open={wardModalOpen}
-          onClose={() => !submitting && setWardModalOpen(false)}
+          onClose={() => {
+            if (submitting) return;
+            setModalError('');
+            setWardModalOpen(false);
+          }}
           title={editingWard ? `Edit Ward — ${editingWard.code}` : 'Add Ward'}
         >
           <form onSubmit={handleSaveWard} noValidate className="space-y-4">
+            {modalError && <Alert tone="rose">{modalError}</Alert>}
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <Label htmlFor="ward-code">Ward Code</Label>
@@ -371,6 +396,15 @@ export function WardsAndBedsPage() {
                   </option>
                 ))}
               </select>
+              {bedServices.length === 0 && (
+                <p className="mt-1 text-xs text-amber-700">
+                  No active bed_charge services found.{' '}
+                  <Link to="/app/services" className="font-semibold underline">
+                    Add one in Service Catalog
+                  </Link>
+                  .
+                </p>
+              )}
             </div>
             <div className="flex justify-end gap-2">
               <Button
@@ -390,10 +424,15 @@ export function WardsAndBedsPage() {
 
         <Modal
           open={Boolean(bedModalWard)}
-          onClose={() => !submitting && setBedModalWard(null)}
+          onClose={() => {
+            if (submitting) return;
+            setModalError('');
+            setBedModalWard(null);
+          }}
           title={`Add Bed — ${bedModalWard?.code || ''}`}
         >
           <form onSubmit={handleCreateBed} noValidate className="space-y-4">
+            {modalError && <Alert tone="rose">{modalError}</Alert>}
             <div>
               <Label htmlFor="bed-number">Bed Number</Label>
               <Input

@@ -382,4 +382,150 @@ describe('Sprint 11 (Module 11 Backend QA): Bed & Admission Management', () => {
     assert.equal(serialized.includes('Sensitive Clinical Diagnosis'), false);
     assert.equal(serialized.includes('Sensitive Discharge Summary'), false);
   });
+
+  it('3. enforces Ward Creation validation (name, bed_charge service, inactive/invalid service, duplicate code, RBAC) and persistence', async () => {
+    await createSeededUser({
+      fullName: 'Super Admin',
+      email: 'admin@adm.test',
+      role: ROLES.SUPER_ADMIN,
+    });
+    await createSeededUser({
+      fullName: 'Nurse',
+      email: 'nurse@adm.test',
+      role: ROLES.NURSE,
+    });
+
+    const admin = await loginAgent('admin@adm.test');
+    const nurse = await loginAgent('nurse@adm.test');
+
+    const activeBedSvc = await ServiceCatalog.create({
+      code: 'BED-ICU-TEST',
+      name: 'ICU Daily Bed Charge',
+      category: 'bed_charge',
+      unitPrice: { amountMinor: 50000, currencyCode: 'USD' },
+      taxRatePercent: 0,
+      isActive: true,
+    });
+    const inactiveBedSvc = await ServiceCatalog.create({
+      code: 'BED-OLD-TEST',
+      name: 'Inactive Bed Charge',
+      category: 'bed_charge',
+      unitPrice: { amountMinor: 10000, currencyCode: 'USD' },
+      taxRatePercent: 0,
+      isActive: false,
+    });
+    const labSvc = await ServiceCatalog.create({
+      code: 'LAB-NON-BED',
+      name: 'CBC Panel',
+      category: 'laboratory',
+      unitPrice: { amountMinor: 2500, currencyCode: 'USD' },
+      taxRatePercent: 0,
+      isActive: true,
+    });
+
+    // Unauthorized role rejected (403)
+    const unauthCreate = await nurse.post('/api/v1/wards').send({
+      code: 'WARD-NUR-1',
+      name: 'Nurse Blocked Ward',
+      wardType: 'ICU',
+      dailyRateServiceId: String(activeBedSvc._id),
+    });
+    assert.equal(unauthCreate.status, 403);
+
+    // Missing / whitespace-only Ward Name rejected (400)
+    assert.equal(
+      (
+        await admin.post('/api/v1/wards').send({
+          code: 'WARD-NO-NAME',
+          name: '',
+          wardType: 'ICU',
+          dailyRateServiceId: String(activeBedSvc._id),
+        })
+      ).status,
+      400
+    );
+    assert.equal(
+      (
+        await admin.post('/api/v1/wards').send({
+          code: 'WARD-WS-NAME',
+          name: '   ',
+          wardType: 'ICU',
+          dailyRateServiceId: String(activeBedSvc._id),
+        })
+      ).status,
+      400
+    );
+
+    // Missing / invalid / non-bed_charge / inactive service rejected
+    assert.equal(
+      (
+        await admin.post('/api/v1/wards').send({
+          code: 'WARD-NO-SVC',
+          name: 'General WARD B',
+          wardType: 'ICU',
+        })
+      ).status,
+      400
+    );
+    assert.equal(
+      (
+        await admin.post('/api/v1/wards').send({
+          code: 'WARD-BAD-SVC',
+          name: 'General WARD B',
+          wardType: 'ICU',
+          dailyRateServiceId: 'not-an-object-id',
+        })
+      ).status,
+      400
+    );
+    assert.equal(
+      (
+        await admin.post('/api/v1/wards').send({
+          code: 'WARD-LAB-SVC',
+          name: 'General WARD B',
+          wardType: 'ICU',
+          dailyRateServiceId: String(labSvc._id),
+        })
+      ).status,
+      400
+    );
+    assert.equal(
+      (
+        await admin.post('/api/v1/wards').send({
+          code: 'WARD-INACT-SVC',
+          name: 'General WARD B',
+          wardType: 'ICU',
+          dailyRateServiceId: String(inactiveBedSvc._id),
+        })
+      ).status,
+      409
+    );
+
+    // Valid Ward creation succeeds & persists
+    const validRes = await admin.post('/api/v1/wards').send({
+      code: 'ward-gen-2',
+      name: 'General WARD B',
+      wardType: 'ICU',
+      floor: '1st Floor',
+      dailyRateServiceId: String(activeBedSvc._id),
+    });
+    assert.equal(validRes.status, 201);
+    assert.equal(validRes.body.data.ward.code, 'WARD-GEN-2');
+    assert.equal(validRes.body.data.ward.name, 'General WARD B');
+    assert.equal(validRes.body.data.ward.dailyRateService.id, String(activeBedSvc._id));
+
+    // Duplicate Ward Code rejected (409)
+    const dupRes = await admin.post('/api/v1/wards').send({
+      code: 'WARD-GEN-2',
+      name: 'Another Ward Name',
+      wardType: 'ICU',
+      dailyRateServiceId: String(activeBedSvc._id),
+    });
+    assert.equal(dupRes.status, 409);
+
+    // Ward list refresh includes newly created Ward
+    const listRes = await admin.get('/api/v1/wards/beds');
+    assert.equal(listRes.status, 200);
+    assert.ok(listRes.body.data.wards.some((w) => w.code === 'WARD-GEN-2' && w.name === 'General WARD B'));
+  });
 });
