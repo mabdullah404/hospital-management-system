@@ -3,6 +3,7 @@ import {
   changePassword,
   forgotPassword,
   getMe,
+  getSession,
   login,
   logout,
   register,
@@ -53,6 +54,8 @@ export function createAuthRouter() {
   );
 
   router.post('/logout', asyncHandler(logout));
+
+  router.get('/session', asyncHandler(getSession));
 
   router.get('/me', requireAuth, asyncHandler(getMe));
 

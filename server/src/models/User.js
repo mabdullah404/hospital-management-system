@@ -38,6 +38,27 @@ const userSchema = new mongoose.Schema(
       maxlength: [30, 'Phone number cannot exceed 30 characters'],
       default: null,
     },
+    avatarUrl: {
+      type: String,
+      trim: true,
+      maxlength: [500, 'Avatar URL cannot exceed 500 characters'],
+      default: null,
+    },
+    dateOfBirth: {
+      type: Date,
+      default: null,
+    },
+    gender: {
+      type: String,
+      enum: ['male', 'female', 'other', 'prefer_not_to_say'],
+      default: null,
+    },
+    address: {
+      type: String,
+      trim: true,
+      maxlength: [300, 'Address cannot exceed 300 characters'],
+      default: '',
+    },
     isActive: {
       type: Boolean,
       required: true,
@@ -101,6 +122,10 @@ userSchema.methods.toSafeProfile = function toSafeProfile() {
     email: this.email,
     role: this.role,
     phone: this.phone,
+    avatarUrl: this.avatarUrl ?? null,
+    dateOfBirth: this.dateOfBirth ?? null,
+    gender: this.gender ?? null,
+    address: this.address ?? '',
     isActive: this.isActive,
     permissions: {
       canPublishLabResults: Boolean(this.permissions?.canPublishLabResults),

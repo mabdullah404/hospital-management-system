@@ -326,10 +326,13 @@ export async function changeUserPassword({ userId, currentPassword, newPassword 
 /**
  * Update safe self-profile fields only (role/isActive cannot be mutated here).
  */
-export async function updateOwnProfile({ userId, fullName, phone }) {
+export async function updateOwnProfile({ userId, fullName, phone, dateOfBirth, gender, address }) {
   const updates = {};
   if (fullName !== undefined) updates.fullName = fullName.trim();
   if (phone !== undefined) updates.phone = phone ? phone.trim() : null;
+  if (dateOfBirth !== undefined) updates.dateOfBirth = dateOfBirth ? new Date(dateOfBirth) : null;
+  if (gender !== undefined) updates.gender = gender || null;
+  if (address !== undefined) updates.address = address.trim();
 
   const user = await User.findByIdAndUpdate(userId, updates, {
     new: true,
@@ -339,6 +342,72 @@ export async function updateOwnProfile({ userId, fullName, phone }) {
   if (!user) {
     throw new NotFoundError('User not found');
   }
+
+  return user.toSafeProfile();
+}
+
+const ALLOWED_AVATAR_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
+
+/**
+ * Upload a user avatar image to ImgBB (server-side API key) and persist avatarUrl on User.
+ */
+export async function uploadUserAvatar({ userId, fileBuffer, mimeType }, ipAddress = null) {
+  if (!fileBuffer || !Buffer.isBuffer(fileBuffer) || fileBuffer.length === 0) {
+    throw new ValidationError('Avatar image file is required.');
+  }
+  if (!ALLOWED_AVATAR_MIMES.has(mimeType)) {
+    throw new ValidationError('Only JPG, PNG, or WebP images are allowed.');
+  }
+  if (fileBuffer.length > MAX_AVATAR_BYTES) {
+    throw new ValidationError('Avatar image size cannot exceed 2MB.');
+  }
+
+  const env = getEnv();
+  if (!env.imgbbApiKey) {
+    throw new ExternalServiceError('ImgBB upload service is not configured.');
+  }
+
+  const formBody = new URLSearchParams();
+  formBody.append('key', env.imgbbApiKey);
+  formBody.append('image', fileBuffer.toString('base64'));
+
+  let imgbbJson;
+  try {
+    const resp = await fetch('https://api.imgbb.com/1/upload', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: formBody.toString(),
+    });
+    imgbbJson = await resp.json();
+    if (!resp.ok || !imgbbJson?.success || !imgbbJson?.data?.display_url) {
+      throw new ExternalServiceError('Failed to upload image to ImgBB.');
+    }
+  } catch (err) {
+    if (err instanceof ExternalServiceError) throw err;
+    throw new ExternalServiceError('Image hosting service unavailable.');
+  }
+
+  const avatarUrl = imgbbJson.data.display_url;
+  const user = await User.findByIdAndUpdate(
+    userId,
+    { $set: { avatarUrl } },
+    { new: true, runValidators: true }
+  );
+  if (!user) {
+    throw new NotFoundError('User not found');
+  }
+
+  await recordAuditEvent({
+    actorId: user._id,
+    actorRole: user.role,
+    action: 'USER_AVATAR_UPDATED',
+    domain: AUDIT_DOMAINS.AUTH,
+    resourceType: 'User',
+    resourceId: user._id,
+    outcome: AUDIT_OUTCOMES.SUCCESS,
+    ipAddress,
+  });
 
   return user.toSafeProfile();
 }

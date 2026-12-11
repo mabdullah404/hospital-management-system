@@ -1,5 +1,6 @@
 import { Router } from 'express';
-import { getMe, updateMe } from '../controllers/auth.controller.js';
+import multer from 'multer';
+import { getMe, getMyActivity, updateMe, uploadAvatar } from '../controllers/auth.controller.js';
 import {
   deleteUser,
   getUser,
@@ -27,15 +28,25 @@ import {
 
 export function createUserRouter() {
   const router = Router();
+  const avatarUpload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 2 * 1024 * 1024 },
+  });
 
   router.use(requireAuth);
 
   // Self-service safe profile endpoints (all authenticated roles)
   router.get('/me', asyncHandler(getMe));
+  router.get('/me/activity', asyncHandler(getMyActivity));
   router.patch(
     '/me',
     validateRequest({ body: updateProfileSchema }),
     asyncHandler(updateMe)
+  );
+  router.post(
+    '/me/avatar',
+    avatarUpload.single('avatar'),
+    asyncHandler(uploadAvatar)
   );
 
   // Super Admin User & Staff Management CRUD

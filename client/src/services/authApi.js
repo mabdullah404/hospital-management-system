@@ -35,6 +35,11 @@ export const authApi = {
       skipUnauthorizedCallback: true,
     }),
 
+  getSession: () =>
+    apiRequest('/auth/session', {
+      skipUnauthorizedCallback: true,
+    }),
+
   getMe: () =>
     apiRequest('/auth/me', {
       method: 'GET',
@@ -45,6 +50,20 @@ export const authApi = {
     apiRequest('/users/me', {
       method: 'PATCH',
       body: payload,
+    }),
+
+  uploadAvatar: (file) => {
+    const formData = new FormData();
+    formData.append('avatar', file);
+    return apiRequest('/users/me/avatar', {
+      method: 'POST',
+      body: formData,
+    });
+  },
+
+  getMyActivity: () =>
+    apiRequest('/users/me/activity', {
+      method: 'GET',
     }),
 
   changePassword: (payload) =>

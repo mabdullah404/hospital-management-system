@@ -7,7 +7,9 @@ import {
   requestPasswordReset,
   resetUserPassword,
   updateOwnProfile,
+  uploadUserAvatar,
 } from '../services/auth.service.js';
+import { AuditLog } from '../models/AuditLog.js';
 import { recordAuditEvent } from '../services/audit.service.js';
 import { AUDIT_DOMAINS, AUDIT_OUTCOMES } from '../utils/constants.js';
 import { getAuthCookieOptions, getClearCookieOptions, verifyAuthToken } from '../utils/jwt.js';
@@ -71,6 +73,64 @@ export async function logout(req, res) {
   });
 }
 
+export async function getSession(req, res) {
+  const env = getEnv();
+  const token = req.cookies?.[env.cookieName];
+  if (!token) {
+    return res.status(200).json({
+      success: true,
+      message: 'No active session',
+      data: { authenticated: false, user: null },
+    });
+  }
+
+  try {
+    const decoded = verifyAuthToken(token);
+    const user = await User.findById(decoded.sub).lean();
+    if (
+      !user ||
+      !user.isActive ||
+      (user.tokenVersion ?? 0) !== (decoded.tokenVersion ?? 0)
+    ) {
+      return res.status(200).json({
+        success: true,
+        message: 'Session expired or invalid',
+        data: { authenticated: false, user: null },
+      });
+    }
+    return res.status(200).json({
+      success: true,
+      message: 'Authenticated session verified',
+      data: {
+        authenticated: true,
+        user: {
+          id: String(user._id),
+          fullName: user.fullName,
+          email: user.email,
+          role: user.role,
+          phone: user.phone ?? null,
+          avatarUrl: user.avatarUrl ?? null,
+          dateOfBirth: user.dateOfBirth ?? null,
+          gender: user.gender ?? null,
+          address: user.address ?? '',
+          isActive: user.isActive,
+          lastLoginAt: user.lastLoginAt ?? null,
+          createdAt: user.createdAt ?? null,
+          permissions: {
+            canPublishLabResults: Boolean(user.permissions?.canPublishLabResults),
+          },
+        },
+      },
+    });
+  } catch {
+    return res.status(200).json({
+      success: true,
+      message: 'Session invalid',
+      data: { authenticated: false, user: null },
+    });
+  }
+}
+
 export async function getMe(req, res) {
   res.status(200).json({
     success: true,
@@ -124,11 +184,52 @@ export async function updateMe(req, res) {
     userId: req.user.id,
     fullName: req.body.fullName,
     phone: req.body.phone,
+    dateOfBirth: req.body.dateOfBirth,
+    gender: req.body.gender,
+    address: req.body.address,
   });
 
   res.status(200).json({
     success: true,
     message: 'Profile updated successfully',
     data: { user },
+  });
+}
+
+export async function uploadAvatar(req, res) {
+  const user = await uploadUserAvatar(
+    {
+      userId: req.user.id,
+      fileBuffer: req.file?.buffer,
+      mimeType: req.file?.mimetype,
+    },
+    req.ip
+  );
+
+  res.status(200).json({
+    success: true,
+    message: 'Profile avatar uploaded successfully',
+    data: { user },
+  });
+}
+
+export async function getMyActivity(req, res) {
+  const logs = await AuditLog.find({ actorId: req.user.id })
+    .sort({ createdAt: -1 })
+    .limit(5)
+    .select('action domain outcome createdAt')
+    .lean();
+
+  res.status(200).json({
+    success: true,
+    data: {
+      activities: logs.map((l) => ({
+        id: String(l._id),
+        action: l.action,
+        domain: l.domain,
+        outcome: l.outcome,
+        createdAt: l.createdAt,
+      })),
+    },
   });
 }

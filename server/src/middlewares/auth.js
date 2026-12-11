@@ -45,6 +45,10 @@ export async function requireAuth(req, _res, next) {
       email: user.email,
       role: user.role,
       phone: user.phone,
+      avatarUrl: user.avatarUrl ?? null,
+      dateOfBirth: user.dateOfBirth ?? null,
+      gender: user.gender ?? null,
+      address: user.address ?? '',
       isActive: user.isActive,
       permissions: {
         canPublishLabResults: Boolean(user.permissions?.canPublishLabResults),

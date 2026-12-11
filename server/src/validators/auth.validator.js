@@ -68,8 +68,24 @@ export const updateProfileSchema = z
   .object({
     fullName: z.string().trim().min(2).max(100).optional(),
     phone: z.string().trim().max(30).nullable().optional(),
+    dateOfBirth: z
+      .string()
+      .trim()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date of birth must be YYYY-MM-DD')
+      .nullable()
+      .optional(),
+    gender: z.enum(['male', 'female', 'other', 'prefer_not_to_say']).nullable().optional(),
+    address: z.string().trim().max(300).optional(),
   })
   .strict()
-  .refine((data) => data.fullName !== undefined || data.phone !== undefined, {
-    message: 'Provide at least one profile field to update',
-  });
+  .refine(
+    (data) =>
+      data.fullName !== undefined ||
+      data.phone !== undefined ||
+      data.dateOfBirth !== undefined ||
+      data.gender !== undefined ||
+      data.address !== undefined,
+    {
+      message: 'Provide at least one profile field to update',
+    }
+  );

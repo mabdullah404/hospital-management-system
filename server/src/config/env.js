@@ -43,6 +43,10 @@ export function getEnv() {
   const isGeminiPlaceholder = !rawGeminiApiKey || PLACEHOLDER_GEMINI_KEYS.has(rawGeminiApiKey);
   const geminiApiKey = isGeminiPlaceholder ? '' : rawGeminiApiKey;
   const geminiModel = (process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim() || 'gemini-3.5-flash-lite';
+  const imgbbApiKey = (process.env.IMGBB_API_KEY || '').trim();
+  const stripeSecretKey = (process.env.STRIPE_SECRET_KEY || '').trim();
+  const stripePublishableKey = (process.env.STRIPE_PUBLISHABLE_KEY || '').trim();
+  const stripeWebhookSecret = (process.env.STRIPE_WEBHOOK_SECRET || '').trim();
   const smtpHost = (process.env.SMTP_HOST || '').trim();
   const smtpPort = Number(process.env.SMTP_PORT || 587);
   const smtpUser = (process.env.SMTP_USER || '').trim();
@@ -98,6 +102,10 @@ export function getEnv() {
     facilityTimeZone,
     geminiApiKey,
     geminiModel,
+    imgbbApiKey,
+    stripeSecretKey,
+    stripePublishableKey,
+    stripeWebhookSecret,
     passwordResetEmailEnabled: smtpConfigured,
     smtp: smtpConfigured
       ? { host: smtpHost, port: smtpPort, user: smtpUser, password: smtpPassword, from: smtpFrom, secure: smtpSecure }
