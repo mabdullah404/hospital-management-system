@@ -75,7 +75,7 @@ export const updateProfileSchema = z
       .nullable()
       .optional(),
     gender: z.enum(['male', 'female', 'other', 'prefer_not_to_say']).nullable().optional(),
-    address: z.string().trim().max(300).optional(),
+    address: z.string().trim().max(300).nullable().optional(),
   })
   .strict()
   .refine(

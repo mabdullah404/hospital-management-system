@@ -94,6 +94,16 @@ describe('Session, Extended Profile, ImgBB Avatar, Public Settings & Public Doct
     assert.equal(patchRes.body.data.user.gender, 'male');
     assert.equal(patchRes.body.data.user.address, 'Mirpur-12, Dhaka-1216');
 
+    const nullAddressRes = await agent.patch('/api/v1/users/me').send({
+      fullName: 'MD MOIN ISLAM',
+      phone: null,
+      dateOfBirth: null,
+      gender: null,
+      address: null,
+    });
+    assert.equal(nullAddressRes.status, 200);
+    assert.equal(nullAddressRes.body.data.user.address, '');
+
     const activityRes = await agent.get('/api/v1/users/me/activity');
     assert.equal(activityRes.status, 200);
     assert.ok(Array.isArray(activityRes.body.data.activities));

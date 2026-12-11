@@ -202,7 +202,7 @@ export function ProfilePage() {
         phone: phone || null,
         dateOfBirth: dateOfBirth || null,
         gender: gender || null,
-        address: address || null,
+        address: address.trim(),
       });
       setUser(response.data.user);
       const successMsg = 'আপনার তথ্য সংরক্ষণ করা হয়েছে।';

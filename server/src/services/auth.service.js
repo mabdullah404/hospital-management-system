@@ -332,7 +332,7 @@ export async function updateOwnProfile({ userId, fullName, phone, dateOfBirth, g
   if (phone !== undefined) updates.phone = phone ? phone.trim() : null;
   if (dateOfBirth !== undefined) updates.dateOfBirth = dateOfBirth ? new Date(dateOfBirth) : null;
   if (gender !== undefined) updates.gender = gender || null;
-  if (address !== undefined) updates.address = address.trim();
+  if (address !== undefined) updates.address = address ? address.trim() : '';
 
   const user = await User.findByIdAndUpdate(userId, updates, {
     new: true,
