@@ -14,6 +14,8 @@ function buildQueryString(params = {}) {
 export const doctorApi = {
   getPublicDoctors: (params) => apiRequest(`/doctors/public${buildQueryString(params)}`),
 
+  getPublicDoctorById: (id) => apiRequest(`/doctors/public/${id}`),
+
   getDoctors: (params) => apiRequest(`/doctors${buildQueryString(params)}`),
 
   getDoctorById: (id) => apiRequest(`/doctors/${id}`),

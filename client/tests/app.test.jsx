@@ -5,8 +5,11 @@ import { AuthProvider } from '@/context/AuthContext';
 import { ProtectedRoute } from '@/routes/ProtectedRoute';
 import { RoleRoute } from '@/routes/RoleRoute';
 import { ROLES } from '@/utils/roles';
+import { AppShell } from '@/components/layout/AppShell';
+import { Modal } from '@/components/ui/dialog';
 import { LandingPage } from '@/pages/LandingPage';
 import { LoginPage } from '@/pages/LoginPage';
+import { ProfilePage } from '@/pages/ProfilePage';
 import { RegisterPage } from '@/pages/RegisterPage';
 import { StaffManagementPage } from '@/pages/admin/StaffManagementPage';
 import { UnauthorizedPage } from '@/pages/UnauthorizedPage';
@@ -36,9 +39,11 @@ describe('MediCare HMS Frontend Auth, RBAC Routing & Responsive UI', () => {
     vi.restoreAllMocks();
   });
 
-  it('renders the Bengali healthcare LandingPage with clear patient and staff actions', async () => {
+  it('renders the Bengali healthcare LandingPage with hero search, services, and footer', async () => {
     mockFetchSequence([
       { match: '/auth/me', status: 401, body: { success: false, error: { message: 'Unauthenticated' } } },
+      { match: '/doctors/public', status: 200, body: { success: true, data: { doctors: [] }, meta: { total: 0 } } },
+      { match: '/settings/public', status: 200, body: { success: true, data: { settings: { hospitalName: 'MediCare HMS' } } } },
     ]);
 
     render(
@@ -49,11 +54,11 @@ describe('MediCare HMS Frontend Auth, RBAC Routing & Responsive UI', () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByText(/প্রতিটি ব্যবহারকারীর জন্য স্মার্ট ও নিরাপদ হাসপাতাল সেবা/i)).toBeInTheDocument();
+    expect(screen.getByText(/আপনার ও পরিবারের সুস্থতায় বিশ্বস্ত আধুনিক স্বাস্থ্যসেবা/i)).toBeInTheDocument();
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /কর্মকর্তা ও রোগী সাইন ইন/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /ডাক্তার খুঁজুন/i })).toBeInTheDocument();
     });
-    expect(screen.getByRole('button', { name: /রোগী অ্যাকাউন্ট তৈরি করুন/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /সব ডাক্তার দেখুন/i })).toBeInTheDocument();
   });
 
   it('redirects unauthenticated users from protected routes to /login', async () => {
@@ -235,5 +240,97 @@ describe('MediCare HMS Frontend Auth, RBAC Routing & Responsive UI', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
+  });
+
+  it('renders scrollable Modal container and highlights only exact #hash sidebar item in AppShell', async () => {
+    mockFetchSequence([
+      {
+        match: '/auth/me',
+        status: 200,
+        body: {
+          success: true,
+          data: {
+            user: {
+              id: 'p1',
+              fullName: 'Patient Rahim',
+              email: 'rahim@medicare.local',
+              role: ROLES.PATIENT,
+            },
+          },
+        },
+      },
+      {
+        match: '/users/me/activity',
+        status: 200,
+        body: { success: true, data: { activities: [] } },
+      },
+    ]);
+
+    render(
+      <MemoryRouter initialEntries={['/app/patient/record#prescriptions']}>
+        <AuthProvider>
+          <AppShell>
+            <Modal open onClose={() => {}} title="Test Scrollable Modal">
+              <div>Modal Body</div>
+            </Modal>
+          </AppShell>
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('প্রেসক্রিপশন')).toBeInTheDocument();
+    });
+
+    const rxLink = screen.getByRole('link', { name: 'প্রেসক্রিপশন' });
+    const recordLink = screen.getByRole('link', { name: 'আমার স্বাস্থ্য নথি' });
+    expect(rxLink.className).toContain('bg-emerald-800');
+    expect(recordLink.className).not.toContain('bg-emerald-800');
+
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.className).toContain('overflow-y-auto');
+    expect(dialog.firstElementChild.className).toContain('max-h-[90vh]');
+  });
+
+  it('renders redesigned ProfilePage with avatar upload and extended fields', async () => {
+    mockFetchSequence([
+      {
+        match: '/auth/me',
+        status: 200,
+        body: {
+          success: true,
+          data: {
+            user: {
+              id: 'p1',
+              fullName: 'MD MOIN ISLAM',
+              email: 'moin@medicare.local',
+              role: ROLES.PATIENT,
+              phone: '+8801712345678',
+              address: 'Mirpur-12, Dhaka-1216',
+            },
+          },
+        },
+      },
+      {
+        match: '/users/me/activity',
+        status: 200,
+        body: { success: true, data: { activities: [] } },
+      },
+    ]);
+
+    render(
+      <MemoryRouter initialEntries={['/app/profile']}>
+        <AuthProvider>
+          <ProfilePage />
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('প্রোফাইল তথ্য আপডেট')).toBeInTheDocument();
+    });
+    expect(screen.getByLabelText(/জন্ম তারিখ/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/লিঙ্গ/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /তথ্য সংরক্ষণ করুন/i })).toBeInTheDocument();
   });
 });

@@ -10,6 +10,17 @@ if (typeof globalThis.ResizeObserver === 'undefined') {
   };
 }
 
+if (typeof globalThis.IntersectionObserver === 'undefined') {
+  globalThis.IntersectionObserver = class IntersectionObserver {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+    takeRecords() {
+      return [];
+    }
+  };
+}
+
 afterEach(() => {
   cleanup();
 });

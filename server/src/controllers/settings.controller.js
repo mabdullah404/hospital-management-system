@@ -1,4 +1,17 @@
-import { fetchHospitalSettings, updateHospitalSettings } from '../services/settings.service.js';
+import {
+  fetchHospitalSettings,
+  fetchPublicHospitalSettings,
+  updateHospitalSettings,
+} from '../services/settings.service.js';
+
+export async function getPublicSettings(_req, res) {
+  const settings = await fetchPublicHospitalSettings();
+  res.status(200).json({
+    success: true,
+    message: 'Public hospital settings retrieved successfully',
+    data: { settings },
+  });
+}
 
 export async function getSettings(_req, res) {
   const settings = await fetchHospitalSettings();

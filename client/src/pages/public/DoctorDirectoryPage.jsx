@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
-  Activity,
   ArrowRight,
   Building2,
   CalendarClock,
@@ -13,7 +12,10 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { doctorApi } from '@/services/doctorApi';
-import { getRoleHomePath, ROLES } from '@/utils/roles';
+import { settingsApi } from '@/services/settingsApi';
+import { ROLES } from '@/utils/roles';
+import { PublicHeader } from '@/components/layout/PublicHeader';
+import { PublicFooter } from '@/components/layout/PublicFooter';
 import { Alert, Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -37,13 +39,23 @@ function formatScheduleSummary(weeklySchedule = []) {
 
 export function DoctorDirectoryPage() {
   const { isAuthenticated, user } = useAuth();
+  const [searchParams] = useSearchParams();
+  const initialSearch = searchParams.get('search') || '';
+  const initialDept = searchParams.get('departmentId') || '';
 
   const [doctors, setDoctors] = useState([]);
   const [departmentOptions, setDepartmentOptions] = useState([]);
-  const [searchInput, setSearchInput] = useState('');
-  const [filters, setFilters] = useState({ search: '', departmentId: '' });
+  const [settings, setSettings] = useState(null);
+  const [searchInput, setSearchInput] = useState(initialSearch);
+  const [filters, setFilters] = useState({ search: initialSearch, departmentId: initialDept });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    settingsApi.getPublicSettings?.().then((res) => {
+      if (res?.data?.settings) setSettings(res.data.settings);
+    }).catch(() => {});
+  }, []);
 
   const fetchPublicDoctors = useCallback(async () => {
     setLoading(true);
@@ -93,37 +105,8 @@ export function DoctorDirectoryPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-          <Link to="/" className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-700 text-white">
-              <Activity className="h-5 w-5" />
-            </div>
-            <span className="font-display text-lg font-bold text-slate-900">MediCare HMS</span>
-          </Link>
-
-          <div className="flex items-center gap-3">
-            {isAuthenticated ? (
-              <Link to={getRoleHomePath(user.role)}>
-                <Button>
-                  ড্যাশবোর্ডে যান
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
-              </Link>
-            ) : (
-              <>
-                <Link to="/login">
-                  <Button variant="outline">সাইন ইন</Button>
-                </Link>
-                <Link to="/register">
-                  <Button>রোগী নিবন্ধন</Button>
-                </Link>
-              </>
-            )}
-          </div>
-        </div>
-      </header>
+    <div className="min-h-screen bg-[#f6faf7] text-slate-900">
+      <PublicHeader settings={settings} />
 
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-10 sm:px-6 lg:px-8">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -215,9 +198,17 @@ export function DoctorDirectoryPage() {
                 <Card key={doctor.id} className="flex flex-col justify-between">
                   <CardHeader>
                     <div className="flex items-start justify-between gap-2">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
-                        <Stethoscope className="h-5 w-5" />
-                      </div>
+                      {doctor.avatarUrl ? (
+                        <img
+                          src={doctor.avatarUrl}
+                          alt={doctor.fullName}
+                          className="h-12 w-12 rounded-xl border border-emerald-100 object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+                          <Stethoscope className="h-5 w-5" />
+                        </div>
+                      )}
                       {doctor.department && (
                         <Badge tone="emerald">
                           <Building2 className="mr-1 h-3 w-3" />
@@ -254,8 +245,14 @@ export function DoctorDirectoryPage() {
                       </ul>
                     </div>
                   </CardContent>
-                  {(!isAuthenticated || user?.role === ROLES.PATIENT) && (
-                    <div className="px-6 pb-5">
+                  <div className="space-y-2 px-6 pb-5">
+                    <Link
+                      to={`/doctors/${doctor.id}`}
+                      className="inline-flex min-h-9 w-full items-center justify-center rounded-lg border border-emerald-200 bg-white px-4 py-1.5 text-sm font-semibold text-emerald-900 hover:bg-emerald-50"
+                    >
+                      প্রোফাইল দেখুন
+                    </Link>
+                    {(!isAuthenticated || user?.role === ROLES.PATIENT) && (
                       <Link
                         to={isAuthenticated ? '/app/patient/appointments' : '/login'}
                         state={{
@@ -267,14 +264,15 @@ export function DoctorDirectoryPage() {
                         {isAuthenticated ? 'এই ডাক্তারের সময় বেছে নিন' : 'সাইন ইন করে সময় বেছে নিন'}
                         <ArrowRight className="h-4 w-4" />
                       </Link>
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </Card>
               );
             })}
           </div>
         )}
       </main>
+      <PublicFooter settings={settings} />
     </div>
   );
 }

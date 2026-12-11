@@ -354,6 +354,7 @@ describe('Sprint 4 (S4-QA-01): Doctor Management Backend QA', () => {
 
     const publicDoc = res.body.data.doctors[0];
     assert.deepEqual(Object.keys(publicDoc).sort(), [
+      'avatarUrl',
       'bio',
       'department',
       'fullName',

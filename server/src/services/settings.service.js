@@ -1,3 +1,4 @@
+import { getEnv } from '../config/env.js';
 import { AuthorizationError } from '../errors/AppError.js';
 import { getHospitalSettings, HospitalSettings } from '../models/HospitalSettings.js';
 import { AUDIT_DOMAINS, AUDIT_OUTCOMES, ROLES } from '../utils/constants.js';
@@ -12,8 +13,36 @@ function toSettingsDto(doc) {
     defaultTaxRatePercent: doc.defaultTaxRatePercent ?? 0,
     requireBedCleaning: doc.requireBedCleaning ?? true,
     allowPartialPaymentDischarge: doc.allowPartialPaymentDischarge ?? false,
+    hospitalName: doc.hospitalName || 'MediCare HMS',
+    hospitalTagline: doc.hospitalTagline || 'সুস্থ থাকুন, নিরাপদ থাকুন — আধুনিক ডিজিটাল হাসপাতাল সেবা',
+    contactAddress: doc.contactAddress || '',
+    contactPhone: doc.contactPhone || '',
+    contactEmail: doc.contactEmail || '',
+    emergencyPhone: doc.emergencyPhone || '',
+    openingHours: doc.openingHours || '',
+    facebookUrl: doc.facebookUrl || '',
     updatedBy: doc.updatedBy ? String(doc.updatedBy) : null,
     updatedAt: doc.updatedAt || null,
+  };
+}
+
+export async function fetchPublicHospitalSettings() {
+  const settings = await getHospitalSettings();
+  const env = getEnv();
+  return {
+    hospitalName: settings.hospitalName || 'MediCare HMS',
+    hospitalTagline: settings.hospitalTagline || 'সুস্থ থাকুন, নিরাপদ থাকুন — আধুনিক ডিজিটাল হাসপাতাল সেবা',
+    contactAddress: settings.contactAddress || '',
+    contactPhone: settings.contactPhone || '',
+    contactEmail: settings.contactEmail || '',
+    emergencyPhone: settings.emergencyPhone || '',
+    openingHours: settings.openingHours || '',
+    facebookUrl: settings.facebookUrl || '',
+    currencyCode: settings.currencyCode || 'USD',
+    currencySymbol: settings.currencySymbol || '$',
+    minorUnitDigits: settings.minorUnitDigits ?? 2,
+    stripeEnabled: Boolean(env.stripeSecretKey && env.stripePublishableKey),
+    stripePublishableKey: env.stripePublishableKey || '',
   };
 }
 
@@ -56,6 +85,14 @@ export async function updateHospitalSettings(payload, actor, ipAddress = null) {
     ...(payload.allowPartialPaymentDischarge !== undefined
       ? { allowPartialPaymentDischarge: payload.allowPartialPaymentDischarge }
       : {}),
+    ...(payload.hospitalName !== undefined ? { hospitalName: payload.hospitalName } : {}),
+    ...(payload.hospitalTagline !== undefined ? { hospitalTagline: payload.hospitalTagline } : {}),
+    ...(payload.contactAddress !== undefined ? { contactAddress: payload.contactAddress } : {}),
+    ...(payload.contactPhone !== undefined ? { contactPhone: payload.contactPhone } : {}),
+    ...(payload.contactEmail !== undefined ? { contactEmail: payload.contactEmail } : {}),
+    ...(payload.emergencyPhone !== undefined ? { emergencyPhone: payload.emergencyPhone } : {}),
+    ...(payload.openingHours !== undefined ? { openingHours: payload.openingHours } : {}),
+    ...(payload.facebookUrl !== undefined ? { facebookUrl: payload.facebookUrl } : {}),
     updatedBy: actor.id,
   };
 

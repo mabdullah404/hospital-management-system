@@ -20,6 +20,14 @@ export function HospitalSettingsPage() {
     defaultTaxRatePercent: '0',
     requireBedCleaning: true,
     allowPartialPaymentDischarge: false,
+    hospitalName: '',
+    hospitalTagline: '',
+    contactAddress: '',
+    contactPhone: '',
+    contactEmail: '',
+    emergencyPhone: '',
+    openingHours: '',
+    facebookUrl: '',
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -41,6 +49,14 @@ export function HospitalSettingsPage() {
             defaultTaxRatePercent: String(s.defaultTaxRatePercent ?? 0),
             requireBedCleaning: Boolean(s.requireBedCleaning),
             allowPartialPaymentDischarge: Boolean(s.allowPartialPaymentDischarge),
+            hospitalName: s.hospitalName || '',
+            hospitalTagline: s.hospitalTagline || '',
+            contactAddress: s.contactAddress || '',
+            contactPhone: s.contactPhone || '',
+            contactEmail: s.contactEmail || '',
+            emergencyPhone: s.emergencyPhone || '',
+            openingHours: s.openingHours || '',
+            facebookUrl: s.facebookUrl || '',
           });
         }
       })
@@ -89,7 +105,19 @@ export function HospitalSettingsPage() {
         minorUnitDigits: digits,
         defaultTaxRatePercent: tax,
         allowPartialPaymentDischarge: Boolean(form.allowPartialPaymentDischarge),
-        ...(isSuperAdmin ? { requireBedCleaning: Boolean(form.requireBedCleaning) } : {}),
+        ...(isSuperAdmin
+          ? {
+              requireBedCleaning: Boolean(form.requireBedCleaning),
+              hospitalName: form.hospitalName.trim(),
+              hospitalTagline: form.hospitalTagline.trim(),
+              contactAddress: form.contactAddress.trim(),
+              contactPhone: form.contactPhone.trim(),
+              contactEmail: form.contactEmail.trim(),
+              emergencyPhone: form.emergencyPhone.trim(),
+              openingHours: form.openingHours.trim(),
+              facebookUrl: form.facebookUrl.trim(),
+            }
+          : {}),
       };
       const res = await settingsApi.updateSettings(payload);
       const updated = res.data?.settings;
@@ -101,6 +129,14 @@ export function HospitalSettingsPage() {
           defaultTaxRatePercent: String(updated.defaultTaxRatePercent),
           requireBedCleaning: Boolean(updated.requireBedCleaning),
           allowPartialPaymentDischarge: Boolean(updated.allowPartialPaymentDischarge),
+          hospitalName: updated.hospitalName || '',
+          hospitalTagline: updated.hospitalTagline || '',
+          contactAddress: updated.contactAddress || '',
+          contactPhone: updated.contactPhone || '',
+          contactEmail: updated.contactEmail || '',
+          emergencyPhone: updated.emergencyPhone || '',
+          openingHours: updated.openingHours || '',
+          facebookUrl: updated.facebookUrl || '',
         });
       }
       setFeedback('Hospital settings updated successfully.');
@@ -229,6 +265,94 @@ export function HospitalSettingsPage() {
                     )}
                   </label>
                 </div>
+
+                {isSuperAdmin && (
+                  <div className="space-y-4 rounded-xl border border-emerald-100 bg-emerald-50/40 p-4">
+                    <div>
+                      <h3 className="text-sm font-semibold text-emerald-950">
+                        Public Hospital Information &amp; Contact (পাবলিক ওয়েবসাইট তথ্য)
+                      </h3>
+                      <p className="text-xs text-slate-600">
+                        এই তথ্যগুলো পাবলিক হোমপেজ ও ফুটারে প্রদর্শিত হবে। ফাঁকা রাখলে ডিফল্ট/অপ্রদর্শিত থাকবে।
+                      </p>
+                    </div>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div>
+                        <Label htmlFor="set-hospital-name">Hospital Name</Label>
+                        <Input
+                          id="set-hospital-name"
+                          value={form.hospitalName}
+                          onChange={(e) => setForm((p) => ({ ...p, hospitalName: e.target.value }))}
+                          placeholder="MediCare HMS"
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="set-hospital-tagline">Tagline</Label>
+                        <Input
+                          id="set-hospital-tagline"
+                          value={form.hospitalTagline}
+                          onChange={(e) => setForm((p) => ({ ...p, hospitalTagline: e.target.value }))}
+                          placeholder="সুস্থ থাকুন, নিরাপদ থাকুন"
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="set-contact-phone">Contact Phone</Label>
+                        <Input
+                          id="set-contact-phone"
+                          value={form.contactPhone}
+                          onChange={(e) => setForm((p) => ({ ...p, contactPhone: e.target.value }))}
+                          placeholder="+880..."
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="set-emergency-phone">Emergency Phone (24/7)</Label>
+                        <Input
+                          id="set-emergency-phone"
+                          value={form.emergencyPhone}
+                          onChange={(e) => setForm((p) => ({ ...p, emergencyPhone: e.target.value }))}
+                          placeholder="+880..."
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="set-contact-email">Contact Email</Label>
+                        <Input
+                          id="set-contact-email"
+                          type="email"
+                          value={form.contactEmail}
+                          onChange={(e) => setForm((p) => ({ ...p, contactEmail: e.target.value }))}
+                          placeholder="info@hospital.example"
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="set-opening-hours">Opening Hours</Label>
+                        <Input
+                          id="set-opening-hours"
+                          value={form.openingHours}
+                          onChange={(e) => setForm((p) => ({ ...p, openingHours: e.target.value }))}
+                          placeholder="২৪ ঘণ্টা জরুরি বিভাগ খোলা"
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="set-contact-address">Address</Label>
+                        <Input
+                          id="set-contact-address"
+                          value={form.contactAddress}
+                          onChange={(e) => setForm((p) => ({ ...p, contactAddress: e.target.value }))}
+                          placeholder="হাসপাতালের ঠিকানা"
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="set-facebook-url">Facebook / Social URL</Label>
+                        <Input
+                          id="set-facebook-url"
+                          value={form.facebookUrl}
+                          onChange={(e) => setForm((p) => ({ ...p, facebookUrl: e.target.value }))}
+                          placeholder="https://facebook.com/..."
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
 
                 <div className="flex justify-end">
                   <Button type="submit" disabled={saving}>

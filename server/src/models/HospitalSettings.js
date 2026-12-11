@@ -51,6 +51,24 @@ const hospitalSettingsSchema = new mongoose.Schema(
       required: true,
       default: false,
     },
+    hospitalName: {
+      type: String,
+      trim: true,
+      maxlength: 120,
+      default: 'MediCare HMS',
+    },
+    hospitalTagline: {
+      type: String,
+      trim: true,
+      maxlength: 200,
+      default: 'সুস্থ থাকুন, নিরাপদ থাকুন — আধুনিক ডিজিটাল হাসপাতাল সেবা',
+    },
+    contactAddress: { type: String, trim: true, maxlength: 300, default: '' },
+    contactPhone: { type: String, trim: true, maxlength: 40, default: '' },
+    contactEmail: { type: String, trim: true, maxlength: 120, default: '' },
+    emergencyPhone: { type: String, trim: true, maxlength: 40, default: '' },
+    openingHours: { type: String, trim: true, maxlength: 120, default: '' },
+    facebookUrl: { type: String, trim: true, maxlength: 200, default: '' },
     updatedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
@@ -72,6 +90,14 @@ export const DEFAULT_HOSPITAL_SETTINGS = Object.freeze({
   defaultTaxRatePercent: 0,
   requireBedCleaning: true,
   allowPartialPaymentDischarge: false,
+  hospitalName: 'MediCare HMS',
+  hospitalTagline: 'সুস্থ থাকুন, নিরাপদ থাকুন — আধুনিক ডিজিটাল হাসপাতাল সেবা',
+  contactAddress: '',
+  contactPhone: '',
+  contactEmail: '',
+  emergencyPhone: '',
+  openingHours: '',
+  facebookUrl: '',
 });
 
 /**

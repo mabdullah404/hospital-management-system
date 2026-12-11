@@ -53,6 +53,7 @@ export function toPublicDoctorDto(doc) {
   return {
     id: String(doc._id),
     fullName: doc.userId?.fullName || '',
+    avatarUrl: doc.userId?.avatarUrl ?? null,
     department: toDepartmentSummary(doc.departmentId),
     specialization: doc.specialization,
     qualification: doc.qualification || '',
@@ -183,7 +184,7 @@ export async function listPublicDoctors(query = {}) {
 
   const [doctors, total] = await Promise.all([
     DoctorProfile.find(filter)
-      .populate('userId', 'fullName isActive')
+      .populate('userId', 'fullName avatarUrl isActive')
       .populate('departmentId', 'code name isActive')
       .sort({ createdAt: -1 })
       .skip(skip)
@@ -196,6 +197,22 @@ export async function listPublicDoctors(query = {}) {
     doctors: doctors.map(toPublicDoctorDto),
     meta: buildPaginationMeta({ page, limit, total }),
   };
+}
+
+/**
+ * Retrieve a single active public doctor profile without authentication.
+ */
+export async function getPublicDoctorById(doctorId) {
+  const doc = await DoctorProfile.findOne({ _id: doctorId, isActive: true })
+    .populate('userId', 'fullName avatarUrl isActive')
+    .populate('departmentId', 'code name isActive')
+    .lean();
+
+  if (!doc || !doc.userId?.isActive || !doc.departmentId?.isActive) {
+    throw new NotFoundError('Doctor profile not found');
+  }
+
+  return toPublicDoctorDto(doc);
 }
 
 /**

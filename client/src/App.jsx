@@ -1,4 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { ToastContainer } from 'react-toastify';
+import 'react-toastify/dist/ReactToastify.css';
 import { AuthProvider } from '@/context/AuthContext';
 import { LanguageProvider } from '@/context/LanguageContext';
 import { ProtectedRoute } from '@/routes/ProtectedRoute';
@@ -15,6 +17,7 @@ import { ServiceCatalogPage } from '@/pages/admin/ServiceCatalogPage';
 import { DepartmentManagementPage } from '@/pages/admin/DepartmentManagementPage';
 import { DoctorManagementPage } from '@/pages/admin/DoctorManagementPage';
 import { DoctorDirectoryPage } from '@/pages/public/DoctorDirectoryPage';
+import { DoctorPublicProfilePage } from '@/pages/public/DoctorPublicProfilePage';
 import { PatientsDirectoryPage } from '@/pages/patients/PatientsDirectoryPage';
 import { PatientDetailPage } from '@/pages/patients/PatientDetailPage';
 import { MyPatientProfilePage } from '@/pages/patients/MyPatientProfilePage';
@@ -40,9 +43,12 @@ export function App() {
     <BrowserRouter>
       <LanguageProvider>
         <AuthProvider>
+        <ToastContainer position="top-right" autoClose={3500} newestOnTop />
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/doctors" element={<DoctorDirectoryPage />} />
+          <Route path="/doctors/:id" element={<DoctorPublicProfilePage />} />
+          <Route path="/help" element={<HelpPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />

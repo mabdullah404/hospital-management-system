@@ -3,6 +3,7 @@ import {
   getDoctor,
   getDoctorAvailabilityHandler,
   getDoctors,
+  getPublicDoctor,
   getPublicDoctors,
   patchDoctor,
   postDoctor,
@@ -30,6 +31,12 @@ export function createDoctorRouter() {
     '/public',
     validateRequest({ query: listPublicDoctorsQuerySchema }),
     asyncHandler(getPublicDoctors)
+  );
+
+  router.get(
+    '/public/:id',
+    validateRequest({ params: doctorIdParamSchema }),
+    asyncHandler(getPublicDoctor)
   );
 
   // Authenticated Doctor routes

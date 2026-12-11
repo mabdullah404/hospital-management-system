@@ -22,6 +22,14 @@ export const updateSettingsSchema = z
     defaultTaxRatePercent: z.number().min(0).max(100).optional(),
     requireBedCleaning: z.boolean().optional(),
     allowPartialPaymentDischarge: z.boolean().optional(),
+    hospitalName: z.string().trim().min(2).max(120).optional(),
+    hospitalTagline: z.string().trim().max(200).optional(),
+    contactAddress: z.string().trim().max(300).optional(),
+    contactPhone: z.string().trim().max(40).optional(),
+    contactEmail: z.string().trim().max(120).optional(),
+    emergencyPhone: z.string().trim().max(40).optional(),
+    openingHours: z.string().trim().max(120).optional(),
+    facebookUrl: z.string().trim().max(200).optional(),
   })
   .strict()
   .refine((data) => Object.keys(data).length > 0, {

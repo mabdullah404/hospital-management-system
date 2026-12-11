@@ -2,6 +2,7 @@ import {
   createDoctor,
   getDoctorAvailability,
   getDoctorById,
+  getPublicDoctorById,
   listDoctors,
   listPublicDoctors,
   updateDoctor,
@@ -15,6 +16,15 @@ export async function getPublicDoctors(req, res) {
     message: 'Public doctor directory retrieved successfully',
     data: { doctors },
     meta,
+  });
+}
+
+export async function getPublicDoctor(req, res) {
+  const doctor = await getPublicDoctorById(req.params.id);
+  res.status(200).json({
+    success: true,
+    message: 'Public doctor profile retrieved successfully',
+    data: { doctor },
   });
 }
 

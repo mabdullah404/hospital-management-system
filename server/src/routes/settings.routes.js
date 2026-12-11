@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { getSettings, patchSettings } from '../controllers/settings.controller.js';
+import { getPublicSettings, getSettings, patchSettings } from '../controllers/settings.controller.js';
 import { requireAuth, requireRole } from '../middlewares/auth.js';
 import { validateRequest } from '../middlewares/validate.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
@@ -8,6 +8,8 @@ import { updateSettingsSchema } from '../validators/settings.validator.js';
 
 export function createSettingsRouter() {
   const router = Router();
+
+  router.get('/public', asyncHandler(getPublicSettings));
 
   router.use(requireAuth);
 
