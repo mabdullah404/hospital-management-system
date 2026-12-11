@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { Activity, CircleHelp, LogOut, Menu, ShieldCheck, X } from 'lucide-react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Activity, CircleHelp, Home, LayoutDashboard, LogOut, Menu, ShieldCheck, User, X } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
-import { getSidebarItemsForRole, ROLE_META } from '@/utils/roles';
+import { getRoleHomePath, getSidebarItemsForRole, ROLE_META } from '@/utils/roles';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -11,6 +11,7 @@ import { useLanguage } from '@/context/LanguageContext';
 export function AppShell({ children }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const { t } = useLanguage();
 
@@ -52,29 +53,48 @@ export function AppShell({ children }) {
         </div>
 
         <nav className="space-y-1 p-3">
-          {navItems.map((item) => (
-            <NavLink
-              key={item.label}
-              to={item.to}
-              end={Boolean(item.exact)}
-              onClick={() => setMobileOpen(false)}
-              className={({ isActive }) =>
-                cn(
-                  'flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-colors',
-                  isActive && item.implemented
-                    ? 'border-l-4 border-emerald-300 bg-emerald-800 text-white'
-                    : 'text-emerald-100 hover:bg-emerald-900 hover:text-white'
-                )
-              }
-            >
-              <span>{item.label}</span>
-              {!item.implemented && (
-                <span className="rounded bg-emerald-900 px-1.5 py-0.5 text-[10px] text-emerald-200">
-                  পরিকল্পিত
-                </span>
-              )}
-            </NavLink>
-          ))}
+          {navItems.map((item) => {
+            const [itemPath, itemHash] = String(item.to || '').split('#');
+            const hasHash = Boolean(itemHash);
+            const hashMatches =
+              hasHash &&
+              location.pathname === itemPath &&
+              location.hash === `#${itemHash}`;
+            const baseRecordWithActiveHash =
+              !hasHash &&
+              itemPath === '/app/patient/record' &&
+              location.pathname === '/app/patient/record' &&
+              Boolean(location.hash);
+
+            return (
+              <NavLink
+                key={item.label}
+                to={item.to}
+                end={Boolean(item.exact)}
+                onClick={() => setMobileOpen(false)}
+                className={({ isActive }) => {
+                  const active = hasHash
+                    ? hashMatches
+                    : baseRecordWithActiveHash
+                      ? false
+                      : isActive;
+                  return cn(
+                    'flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-colors',
+                    active && item.implemented
+                      ? 'border-l-4 border-emerald-300 bg-emerald-800 text-white'
+                      : 'text-emerald-100 hover:bg-emerald-900 hover:text-white'
+                  );
+                }}
+              >
+                <span>{item.label}</span>
+                {!item.implemented && (
+                  <span className="rounded bg-emerald-900 px-1.5 py-0.5 text-[10px] text-emerald-200">
+                    পরিকল্পিত
+                  </span>
+                )}
+              </NavLink>
+            );
+          })}
         </nav>
       </div>
 
@@ -135,6 +155,20 @@ export function AppShell({ children }) {
 
           <div className="flex items-center gap-2 sm:gap-3">
             <Link
+              to="/"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-emerald-100 px-3 text-sm font-medium text-emerald-800 hover:bg-emerald-50"
+            >
+              <Home className="h-4 w-4" />
+              <span className="hidden sm:inline">হোম</span>
+            </Link>
+            <Link
+              to={getRoleHomePath(user?.role)}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-emerald-100 px-3 text-sm font-medium text-emerald-800 hover:bg-emerald-50"
+            >
+              <LayoutDashboard className="h-4 w-4" />
+              <span className="hidden md:inline">ড্যাশবোর্ড</span>
+            </Link>
+            <Link
               to="/app/help"
               className="inline-flex h-9 items-center gap-2 rounded-lg border border-emerald-100 px-3 text-sm text-emerald-800 hover:bg-emerald-50"
             >
@@ -144,9 +178,20 @@ export function AppShell({ children }) {
             <Badge tone="emerald">{roleLabel}</Badge>
             <Link
               to="/app/profile"
-              className="text-right text-sm font-medium text-slate-800 hover:text-blue-600"
+              className="flex items-center gap-2 rounded-lg px-2 py-1 text-right text-sm font-medium text-slate-800 hover:bg-emerald-50 hover:text-emerald-700"
             >
-              {user?.fullName}
+              {user?.avatarUrl ? (
+                <img
+                  src={user.avatarUrl}
+                  alt={user.fullName}
+                  className="h-8 w-8 rounded-full border border-emerald-200 object-cover"
+                />
+              ) : (
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-100 text-emerald-800">
+                  <User className="h-4 w-4" />
+                </span>
+              )}
+              <span className="hidden sm:inline">{user?.fullName}</span>
             </Link>
           </div>
         </header>

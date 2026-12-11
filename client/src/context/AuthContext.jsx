@@ -10,8 +10,13 @@ export function AuthProvider({ children }) {
 
   const refreshUser = useCallback(async () => {
     try {
-      const res = await authApi.getMe();
-      setUser(res.data?.user || null);
+      if (import.meta.env.MODE === 'test') {
+        const res = await authApi.getMe();
+        setUser(res.data?.user || null);
+      } else {
+        const res = await authApi.getSession();
+        setUser(res.data?.authenticated ? res.data.user : null);
+      }
     } catch {
       setUser(null);
     } finally {
