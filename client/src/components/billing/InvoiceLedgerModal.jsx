@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { billingApi } from '@/services/billingApi';
+import { settingsApi } from '@/services/settingsApi';
 import { formatMinorMoney } from '@/utils/money';
 import { Alert, Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -31,6 +32,8 @@ export function InvoiceLedgerModal({
   const [refundReason, setRefundReason] = useState('');
   const [activeAction, setActiveAction] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [stripeEnabled, setStripeEnabled] = useState(false);
+  const [startingStripe, setStartingStripe] = useState(false);
 
   async function loadDetail() {
     if (!invoiceId) return;
@@ -60,8 +63,38 @@ export function InvoiceLedgerModal({
     setPayNotes('');
     setActiveAction('');
     loadDetail();
+    settingsApi
+      .getPublicSettings?.()
+      .then((res) => {
+        setStripeEnabled(Boolean(res?.data?.settings?.stripeEnabled));
+      })
+      .catch(() => {
+        setStripeEnabled(false);
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, invoiceId]);
+
+  async function handleStripeCheckout() {
+    if (!invoice || startingStripe) return;
+    if (!stripeEnabled) {
+      setError('অনলাইন Stripe পেমেন্ট বর্তমানে সক্রিয় নয়।');
+      return;
+    }
+    setError('');
+    setStartingStripe(true);
+    try {
+      const res = await billingApi.createStripeCheckout(invoice.id);
+      if (res?.data?.url) {
+        window.location.assign(res.data.url);
+      } else {
+        setError('Stripe চেকআউট লিংক তৈরি করা যায়নি।');
+      }
+    } catch (err) {
+      setError(err.message || 'Stripe চেকআউট শুরু করা যায়নি।');
+    } finally {
+      setStartingStripe(false);
+    }
+  }
 
   async function handlePayment(event) {
     event.preventDefault();
@@ -248,6 +281,17 @@ export function InvoiceLedgerModal({
                   Record Payment
                 </Button>
               )}
+              {['Issued_Unpaid', 'Partially_Paid'].includes(invoice.status) &&
+                invoice.balanceDueMinor > 0 && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={handleStripeCheckout}
+                    disabled={startingStripe}
+                  >
+                    {startingStripe ? 'Stripe চালু হচ্ছে…' : 'Stripe অনলাইন পেমেন্ট'}
+                  </Button>
+                )}
               {isAccountant &&
                 ['Draft', 'Issued_Unpaid'].includes(invoice.status) &&
                 invoice.amountPaidMinor === 0 && (

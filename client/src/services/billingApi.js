@@ -60,4 +60,10 @@ export const billingApi = {
       body: payload,
     });
   },
+
+  createStripeCheckout(id) {
+    return apiRequest(`/invoices/${id}/stripe-checkout`, {
+      method: 'POST',
+    });
+  },
 };

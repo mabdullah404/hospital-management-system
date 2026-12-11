@@ -8,6 +8,7 @@ import {
   postInvoice,
   postInvoicePayment,
   postInvoiceRefund,
+  postStripeCheckout,
 } from '../controllers/invoice.controller.js';
 import { requireAuth, requireRole } from '../middlewares/auth.js';
 import { validateRequest } from '../middlewares/validate.js';
@@ -83,6 +84,13 @@ export function createInvoiceRouter() {
     requireRole(ROLES.ACCOUNTANT),
     validateRequest({ params: invoiceIdParamSchema, body: refundInvoiceSchema }),
     asyncHandler(postInvoiceRefund)
+  );
+
+  router.post(
+    '/:id/stripe-checkout',
+    requireRole(ROLES.PATIENT, ROLES.ACCOUNTANT, ROLES.RECEPTIONIST),
+    validateRequest({ params: invoiceIdParamSchema }),
+    asyncHandler(postStripeCheckout)
   );
 
   return router;

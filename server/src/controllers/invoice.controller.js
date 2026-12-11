@@ -8,6 +8,10 @@ import {
   updateDraftInvoice,
   voidInvoice,
 } from '../services/invoice.service.js';
+import {
+  createInvoiceStripeCheckout,
+  processStripeWebhook,
+} from '../services/stripe.service.js';
 
 export async function getInvoices(req, res) {
   const result = await listInvoices(req.query, req.user);
@@ -77,6 +81,27 @@ export async function postInvoiceRefund(req, res) {
   res.status(200).json({
     success: true,
     message: 'Invoice refund recorded successfully',
+    data: result,
+  });
+}
+
+export async function postStripeCheckout(req, res) {
+  const session = await createInvoiceStripeCheckout(req.params.id, req.user, req.ip);
+  res.status(200).json({
+    success: true,
+    message: 'Stripe Checkout session created',
+    data: session,
+  });
+}
+
+export async function postStripeWebhook(req, res) {
+  const result = await processStripeWebhook({
+    rawBody: req.body,
+    signature: req.headers['stripe-signature'],
+    ipAddress: req.ip,
+  });
+  res.status(200).json({
+    success: true,
     data: result,
   });
 }

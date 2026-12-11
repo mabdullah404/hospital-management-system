@@ -6,6 +6,7 @@ export const PAYMENT_METHODS = Object.freeze([
   'Card_Sim',
   'Insurance_Sim',
   'System_Adjustment',
+  'Stripe',
 ]);
 
 const paymentTransactionSchema = new mongoose.Schema(
@@ -79,11 +80,20 @@ const paymentTransactionSchema = new mongoose.Schema(
       maxlength: [300, 'Notes cannot exceed 300 characters'],
       default: '',
     },
+    externalTransactionId: {
+      type: String,
+      immutable: true,
+      trim: true,
+      maxlength: 200,
+      default: undefined,
+    },
   },
   {
     timestamps: { createdAt: true, updatedAt: false },
   }
 );
+
+paymentTransactionSchema.index({ externalTransactionId: 1 }, { unique: true, sparse: true });
 
 function rejectLedgerMutation() {
   throw new Error('PaymentTransaction records are append-only and cannot be modified or deleted.');

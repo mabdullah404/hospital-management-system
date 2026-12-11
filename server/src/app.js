@@ -14,6 +14,8 @@ import { createAppointmentRouter } from './routes/appointment.routes.js';
 import { createEncounterRouter } from './routes/encounter.routes.js';
 import { createFileRouter } from './routes/file.routes.js';
 import { createInvoiceRouter } from './routes/invoice.routes.js';
+import { postStripeWebhook } from './controllers/invoice.controller.js';
+import { asyncHandler } from './utils/asyncHandler.js';
 import { createLabRouter } from './routes/lab.routes.js';
 import { createPharmacyRouter } from './routes/pharmacy.routes.js';
 import { createPrescriptionRouter } from './routes/prescription.routes.js';
@@ -57,6 +59,11 @@ export function createApp() {
       },
       credentials: true,
     })
+  );
+  app.post(
+    '/api/v1/webhooks/stripe',
+    express.raw({ type: 'application/json' }),
+    asyncHandler(postStripeWebhook)
   );
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());

@@ -432,4 +432,56 @@ describe('Sprint 10 (Module 10 Backend QA): Billing, Payments & Hospital Setting
     const serialized = JSON.stringify(audits);
     assert.equal(serialized.includes('Nadia'), false);
   });
+
+  it('returns 503 for Stripe checkout when Stripe keys are not configured and handles invalid webhook signature', async () => {
+    const accUser = await createSeededUser({
+      fullName: 'Accountant',
+      email: 'acc@medicare.test',
+      role: ROLES.ACCOUNTANT,
+    });
+    const accountant = await loginAgent('acc@medicare.test');
+    const patientUser = await User.create({
+      fullName: 'Stripe Patient',
+      email: 'stripepat@medicare.test',
+      passwordHash: await bcrypt.hash('TestPass123!', 10),
+      role: ROLES.PATIENT,
+      isActive: true,
+    });
+    const pat = await Patient.create({
+      mrn: 'MRN-STRIPE-1',
+      firstName: 'Stripe',
+      lastName: 'Patient',
+      fullName: 'Stripe Patient',
+      dateOfBirth: new Date('1995-01-01T00:00:00.000Z'),
+      gender: 'male',
+      phone: '+8801700001234',
+      userId: patientUser._id,
+      registeredBy: accUser._id,
+    });
+    const svc = await ServiceCatalog.create({
+      code: 'CONS-STR',
+      name: 'Consultation',
+      category: 'consultation',
+      unitPrice: { amountMinor: 5000, currencyCode: 'USD' },
+      taxRatePercent: 0,
+      isActive: true,
+    });
+
+    const draftRes = await accountant.post('/api/v1/invoices').send({
+      patientId: String(pat._id),
+      items: [{ serviceId: String(svc._id), quantity: 1 }],
+    });
+    assert.equal(draftRes.status, 201);
+    const invId = draftRes.body.data.invoice.id;
+    await accountant.patch(`/api/v1/invoices/${invId}/issue`);
+
+    const checkoutRes = await accountant.post(`/api/v1/invoices/${invId}/stripe-checkout`);
+    assert.equal(checkoutRes.status, 503);
+
+    const webhookRes = await request(app)
+      .post('/api/v1/webhooks/stripe')
+      .set('Content-Type', 'application/json')
+      .send(JSON.stringify({ id: 'evt_test' }));
+    assert.equal(webhookRes.status, 503);
+  });
 });
