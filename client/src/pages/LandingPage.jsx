@@ -298,7 +298,7 @@ export function LandingPage() {
         </section>
 
         {/* About Hospital */}
-        <motion.section id="about" {...fadeUp} className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+        <motion.section id="about" {...fadeUp} className="scroll-mt-28 mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
           <div className="grid items-center gap-8 rounded-3xl border border-emerald-100 bg-white p-6 shadow-sm sm:p-10 lg:grid-cols-12">
             <div className="space-y-4 lg:col-span-7">
               <span className="inline-block rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">
@@ -329,7 +329,7 @@ export function LandingPage() {
         </motion.section>
 
         {/* Medical Departments */}
-        <motion.section id="departments" {...fadeUp} className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+        <motion.section id="departments" {...fadeUp} className="scroll-mt-28 mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">চিকিৎসা বিভাগ</p>
@@ -369,7 +369,7 @@ export function LandingPage() {
         </motion.section>
 
         {/* Featured Doctors */}
-        <motion.section id="doctors" {...fadeUp} className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+        <motion.section id="doctors" {...fadeUp} className="scroll-mt-28 mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">বিশেষজ্ঞ চিকিৎসক</p>
@@ -480,7 +480,7 @@ export function LandingPage() {
         </motion.section>
 
         {/* Services */}
-        <motion.section id="services" {...fadeUp} className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+        <motion.section id="services" {...fadeUp} className="scroll-mt-28 mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
           <div className="text-center">
             <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">হাসপাতাল সেবাসমূহ</p>
             <h2 className="mt-1 font-display text-2xl font-bold text-slate-900 sm:text-3xl">
@@ -504,7 +504,7 @@ export function LandingPage() {
         </motion.section>
 
         {/* FAQ */}
-        <motion.section id="faq" {...fadeUp} className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8">
+        <motion.section id="faq" {...fadeUp} className="scroll-mt-28 mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8">
           <div className="text-center">
             <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">সাধারণ জিজ্ঞাসা</p>
             <h2 className="mt-1 font-display text-2xl font-bold text-slate-900 sm:text-3xl">
@@ -536,7 +536,7 @@ export function LandingPage() {
         </motion.section>
 
         {/* Contact & Emergency */}
-        <motion.section id="contact" {...fadeUp} className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+        <motion.section id="contact" {...fadeUp} className="scroll-mt-28 mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
           <div className="rounded-3xl border border-emerald-200 bg-gradient-to-r from-emerald-50 via-white to-teal-50 p-6 shadow-sm sm:p-10">
             <div className="grid gap-6 lg:grid-cols-12 lg:items-center">
               <div className="space-y-3 lg:col-span-7">
