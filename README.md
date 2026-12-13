@@ -351,7 +351,7 @@ A formal open-source license file has **not yet been specified** in this reposit
 
 ## 20. Author & Documentation Index
 
-- **Author:** MD Abdullah Al Moid (`mabdullah404`)
+- **Author:** MD Abdullah Al Mamun (`mabdullah404`)
 - **GitHub:** [https://github.com/mabdullah404/hospital-management-system](https://github.com/mabdullah404/hospital-management-system)
 
 ### Internal Documentation
