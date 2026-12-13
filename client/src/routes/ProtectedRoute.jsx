@@ -1,18 +1,13 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
+import { PageLoader } from '@/components/ui/PageLoader';
 
 export function ProtectedRoute() {
   const { isAuthenticated, loading } = useAuth();
   const location = useLocation();
 
   if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50">
-        <div className="rounded-xl border border-slate-200 bg-white px-6 py-4 text-sm font-medium text-slate-600 shadow-sm">
-          সেশন যাচাই করা হচ্ছে…
-        </div>
-      </div>
-    );
+    return <PageLoader message="সেশন যাচাই করা হচ্ছে…" />;
   }
 
   if (!isAuthenticated) {

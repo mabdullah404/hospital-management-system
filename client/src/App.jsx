@@ -37,7 +37,9 @@ import { HospitalSettingsPage } from '@/pages/settings/HospitalSettingsPage';
 import { PrescriptionsPage } from '@/pages/prescriptions/PrescriptionsPage';
 import { ProfilePage } from '@/pages/ProfilePage';
 import { HelpPage } from '@/pages/HelpPage';
+import { NotFoundPage } from '@/pages/NotFoundPage';
 import { UnauthorizedPage } from '@/pages/UnauthorizedPage';
+import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 
 function ScrollManager() {
   const { pathname, search, hash } = useLocation();
@@ -60,7 +62,8 @@ function ScrollManager() {
 
 export function App() {
   return (
-    <BrowserRouter>
+    <ErrorBoundary>
+      <BrowserRouter>
       <ScrollManager />
       <LanguageProvider>
         <AuthProvider>
@@ -260,11 +263,12 @@ export function App() {
             </Route>
           </Route>
 
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
         </AuthProvider>
       </LanguageProvider>
     </BrowserRouter>
+    </ErrorBoundary>
   );
 }
 

@@ -6,9 +6,11 @@ import { ProtectedRoute } from '@/routes/ProtectedRoute';
 import { RoleRoute } from '@/routes/RoleRoute';
 import { ROLES } from '@/utils/roles';
 import { AppShell } from '@/components/layout/AppShell';
+import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { Modal } from '@/components/ui/dialog';
 import { LandingPage } from '@/pages/LandingPage';
 import { LoginPage } from '@/pages/LoginPage';
+import { NotFoundPage } from '@/pages/NotFoundPage';
 import { ProfilePage } from '@/pages/ProfilePage';
 import { RegisterPage } from '@/pages/RegisterPage';
 import { StaffManagementPage } from '@/pages/admin/StaffManagementPage';
@@ -335,5 +337,38 @@ describe('MediCare HMS Frontend Auth, RBAC Routing & Responsive UI', () => {
     expect(screen.getByLabelText(/জন্ম তারিখ/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/লিঙ্গ/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /তথ্য সংরক্ষণ করুন/i })).toBeInTheDocument();
+  });
+
+  it('renders 404 NotFoundPage and Global ErrorBoundary fallback cleanly', async () => {
+    mockFetchSequence([
+      { match: '/auth/me', status: 401, body: { success: false, error: { message: 'Unauthenticated' } } },
+    ]);
+
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/missing-route']}>
+        <AuthProvider>
+          <NotFoundPage />
+        </AuthProvider>
+      </MemoryRouter>
+    );
+
+    expect(screen.getByText('পাতাটি খুঁজে পাওয়া যায়নি')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /হোমপেজে ফিরুন/i })).toBeInTheDocument();
+    unmount();
+
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    function BrokenChild() {
+      throw new Error('Boom');
+    }
+
+    render(
+      <ErrorBoundary>
+        <BrokenChild />
+      </ErrorBoundary>
+    );
+
+    expect(screen.getByText('অপ্রত্যাশিত একটি ত্রুটি হয়েছে')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /পুনরায় লোড করুন/i })).toBeInTheDocument();
+    consoleSpy.mockRestore();
   });
 });
